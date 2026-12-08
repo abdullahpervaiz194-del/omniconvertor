@@ -63,7 +63,7 @@ export const ProModal: React.FC = () => {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold text-white tracking-tight">
-                  OmniConvert Pro
+                  OmniConvertor Pro
                 </h3>
                 <span className={`text-[10px] font-mono font-bold px-2 py-0.2 rounded border ${
                   isPro 
@@ -151,7 +151,7 @@ export const ProModal: React.FC = () => {
                   <span>Pro Membership Active</span>
                 </div>
                 <p className="text-[11px] text-[#a1a1aa]">
-                  Tier: {userProfile?.proPlan || 'Pro Unlimited'}. Approved by OmniConvert Administrator.
+                  Tier: {userProfile?.proPlan || 'Pro Unlimited'}. Approved by OmniConvertor Administrator.
                 </p>
               </div>
             ) : (

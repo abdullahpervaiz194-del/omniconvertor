@@ -158,8 +158,8 @@ export const AuthModal: React.FC = () => {
             </div>
             <div>
               <h3 className="text-sm font-bold text-white tracking-tight">
-                {mode === 'signup' && 'Create Your OmniConvert Account'}
-                {mode === 'signin' && 'Sign In to OmniConvert'}
+                {mode === 'signup' && 'Create Your OmniConvertor Account'}
+                {mode === 'signin' && 'Sign In to OmniConvertor'}
                 {mode === 'forgot' && 'Reset Your Password'}
               </h3>
               <p className="text-[11px] text-[#a1a1aa] font-mono">

@@ -1,5 +1,18 @@
 {
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "omniconvertor-lime.vercel.app"
+        }
+      ],
+      "destination": "https://www.omniconvertor.live/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     { "source": "/pricing", "destination": "/pricing/index.html" },
     { "source": "/privacy", "destination": "/privacy/index.html" },

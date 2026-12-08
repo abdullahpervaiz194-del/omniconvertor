@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /admin
 
-Sitemap: https://omniconvertor-lime.vercel.app/sitemap.xml
+Sitemap: https://www.omniconvertor.live/sitemap.xml

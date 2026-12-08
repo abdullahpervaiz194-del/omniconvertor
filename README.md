@@ -4,7 +4,7 @@
 
 > **"Your files. Your device. Your conversions."**
 
-Live site: [OmniConvertor](https://omniconvertor-lime.vercel.app/)
+Live site: [OmniConvertor](https://www.omniconvertor.live/)
 
 ## 🚀 Key Features
 

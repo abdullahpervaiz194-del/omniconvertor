@@ -1,6 +1,6 @@
 import { ConverterConfig } from '../types';
 
-export const SITE_URL = 'https://omniconvertor-lime.vercel.app';
+export const SITE_URL = 'https://www.omniconvertor.live';
 export const SITE_NAME = 'OmniConvertor';
 export const SITE_ALTERNATE_NAMES = ['Omni Convertor', 'OmniConvert', 'Omni Converter'];
 export const OG_IMAGE_URL = `${SITE_URL}/og-image.png`;

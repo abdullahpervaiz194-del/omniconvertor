@@ -114,7 +114,7 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({ navigate }) => {
             <div className="space-y-0.5">
               <div className="flex items-center gap-1.5 text-xs font-bold text-white font-mono">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>OmniConvert Pro</span>
+                <span>OmniConvertor Pro</span>
               </div>
               <p className="text-[11px] text-[#a1a1aa]">
                 Unlock unlimited conversion logs & priority WASM threads.
