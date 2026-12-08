@@ -60,6 +60,18 @@ export const Header: React.FC<HeaderProps> = ({
     else if (cat === 'multimedia') handleNav('/#multimedia');
   };
 
+  const handleNavLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, route: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    handleNav(route);
+  };
+
+  const handleCategoryLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, cat: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    handleCategoryNav(cat);
+  };
+
   const isHome = currentRoute === '/';
 
   return (
@@ -68,8 +80,9 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center justify-between h-16">
           
           {/* Brand Logo & Engine Indicator */}
-          <div 
-            onClick={() => handleCategoryNav('all')}
+          <a
+            href="/"
+            onClick={(e) => handleCategoryLinkClick(e, 'all')}
             className="flex items-center gap-3 cursor-pointer group select-none"
             id="brand-logo-button"
           >
@@ -79,7 +92,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-base sm:text-lg font-semibold tracking-tight text-white group-hover:text-indigo-400 transition-colors">
-                  OmniConvert
+                  OmniConvertor
                 </span>
                 <span className="text-[#71717a] font-normal text-xs">
                   v2.4.0
@@ -90,12 +103,13 @@ export const Header: React.FC<HeaderProps> = ({
                 CORE ENGINE: 100% LOCAL
               </p>
             </div>
-          </div>
+          </a>
 
           {/* Desktop Nav Links */}
           <nav className="hidden md:flex items-center gap-1">
-            <button
-              onClick={() => handleCategoryNav('all')}
+            <a
+              href="/"
+              onClick={(e) => handleCategoryLinkClick(e, 'all')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                 isHome && selectedCategory === 'all'
                   ? 'bg-[#27272a] text-white shadow-sm border border-[#3f3f46]' 
@@ -105,10 +119,11 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Home className="w-3.5 h-3.5 text-indigo-400" />
               Bento Hub
-            </button>
+            </a>
 
-            <button
-              onClick={() => handleCategoryNav('image')}
+            <a
+              href="/#images"
+              onClick={(e) => handleCategoryLinkClick(e, 'image')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                 isHome && selectedCategory === 'image'
                   ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 shadow-sm'
@@ -118,10 +133,11 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <ImageIcon className="w-3.5 h-3.5 text-indigo-400" />
               Images
-            </button>
+            </a>
 
-            <button
-              onClick={() => handleCategoryNav('document')}
+            <a
+              href="/#documents"
+              onClick={(e) => handleCategoryLinkClick(e, 'document')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                 isHome && selectedCategory === 'document'
                   ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 shadow-sm'
@@ -131,10 +147,11 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <FileText className="w-3.5 h-3.5 text-emerald-400" />
               Documents
-            </button>
+            </a>
 
-            <button
-              onClick={() => handleCategoryNav('multimedia')}
+            <a
+              href="/#multimedia"
+              onClick={(e) => handleCategoryLinkClick(e, 'multimedia')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                 isHome && selectedCategory === 'multimedia'
                   ? 'bg-amber-600/20 text-amber-300 border border-amber-500/30 shadow-sm'
@@ -144,10 +161,11 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Video className="w-3.5 h-3.5 text-amber-400" />
               Media
-            </button>
+            </a>
 
-            <button
-              onClick={() => handleNav('/privacy')}
+            <a
+              href="/privacy"
+              onClick={(e) => handleNavLinkClick(e, '/privacy')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                 currentRoute === '/privacy' 
                   ? 'bg-[#27272a] text-white shadow-sm border border-[#3f3f46]' 
@@ -157,10 +175,11 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Lock className="w-3.5 h-3.5 text-emerald-400" />
               Privacy
-            </button>
+            </a>
 
-            <button
-              onClick={() => handleNav('/pricing')}
+            <a
+              href="/pricing"
+              onClick={(e) => handleNavLinkClick(e, '/pricing')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                 currentRoute === '/pricing' 
                   ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 shadow-sm' 
@@ -170,11 +189,12 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Crown className="w-3.5 h-3.5 text-amber-400" />
               Pricing & Proof
-            </button>
+            </a>
 
             {isAdmin && (
-              <button
-                onClick={() => handleNav('/admin')}
+              <a
+                href="/admin"
+                onClick={(e) => handleNavLinkClick(e, '/admin')}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                   currentRoute === '/admin' 
                     ? 'bg-amber-600/20 text-amber-300 border border-amber-500/40 shadow-sm' 
@@ -184,7 +204,7 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <Shield className="w-3.5 h-3.5 text-amber-400" />
                 Admin Panel
-              </button>
+              </a>
             )}
           </nav>
 
@@ -231,8 +251,9 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden bg-[#18181b] border-b border-[#27272a] px-4 pt-2 pb-6 space-y-1.5">
-          <button
-            onClick={() => handleCategoryNav('all')}
+          <a
+            href="/"
+            onClick={(e) => handleCategoryLinkClick(e, 'all')}
             className={`w-full text-left px-3.5 py-2.5 rounded-md flex items-center gap-3 font-medium text-xs cursor-pointer ${
               isHome && selectedCategory === 'all'
                 ? 'bg-[#27272a] text-white border border-[#3f3f46]'
@@ -241,9 +262,10 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Home className="w-4 h-4 text-indigo-400" />
             Bento Hub (All 12 Tools)
-          </button>
-          <button
-            onClick={() => handleCategoryNav('image')}
+          </a>
+          <a
+            href="/#images"
+            onClick={(e) => handleCategoryLinkClick(e, 'image')}
             className={`w-full text-left px-3.5 py-2.5 rounded-md flex items-center gap-3 font-medium text-xs cursor-pointer ${
               isHome && selectedCategory === 'image'
                 ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30'
@@ -252,9 +274,10 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <ImageIcon className="w-4 h-4 text-indigo-400" />
             Image Converters
-          </button>
-          <button
-            onClick={() => handleCategoryNav('document')}
+          </a>
+          <a
+            href="/#documents"
+            onClick={(e) => handleCategoryLinkClick(e, 'document')}
             className={`w-full text-left px-3.5 py-2.5 rounded-md flex items-center gap-3 font-medium text-xs cursor-pointer ${
               isHome && selectedCategory === 'document'
                 ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/30'
@@ -263,9 +286,10 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <FileText className="w-4 h-4 text-emerald-400" />
             Document Converters
-          </button>
-          <button
-            onClick={() => handleCategoryNav('multimedia')}
+          </a>
+          <a
+            href="/#multimedia"
+            onClick={(e) => handleCategoryLinkClick(e, 'multimedia')}
             className={`w-full text-left px-3.5 py-2.5 rounded-md flex items-center gap-3 font-medium text-xs cursor-pointer ${
               isHome && selectedCategory === 'multimedia'
                 ? 'bg-amber-600/20 text-amber-300 border border-amber-500/30'
@@ -274,9 +298,10 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Video className="w-4 h-4 text-amber-400" />
             Audio & Video Tools
-          </button>
-          <button
-            onClick={() => handleNav('/privacy')}
+          </a>
+          <a
+            href="/privacy"
+            onClick={(e) => handleNavLinkClick(e, '/privacy')}
             className={`w-full text-left px-3.5 py-2.5 rounded-md flex items-center gap-3 font-medium text-xs cursor-pointer ${
               currentRoute === '/privacy'
                 ? 'bg-[#27272a] text-white border border-[#3f3f46]'
@@ -285,10 +310,11 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Lock className="w-4 h-4 text-emerald-400" />
             Privacy Architecture
-          </button>
+          </a>
 
-          <button
-            onClick={() => handleNav('/pricing')}
+          <a
+            href="/pricing"
+            onClick={(e) => handleNavLinkClick(e, '/pricing')}
             className={`w-full text-left px-3.5 py-2.5 rounded-md flex items-center gap-3 font-medium text-xs cursor-pointer ${
               currentRoute === '/pricing'
                 ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30'
@@ -297,11 +323,12 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Crown className="w-4 h-4 text-amber-400" />
             Pricing & Proof Upload
-          </button>
+          </a>
 
           {isAdmin && (
-            <button
-              onClick={() => handleNav('/admin')}
+            <a
+              href="/admin"
+              onClick={(e) => handleNavLinkClick(e, '/admin')}
               className={`w-full text-left px-3.5 py-2.5 rounded-md flex items-center gap-3 font-medium text-xs cursor-pointer ${
                 currentRoute === '/admin'
                   ? 'bg-amber-600/20 text-amber-300 border border-amber-500/40'
@@ -310,7 +337,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Shield className="w-4 h-4 text-amber-400" />
               Admin Panel
-            </button>
+            </a>
           )}
 
           {currentUser && (
@@ -334,7 +361,7 @@ export const Header: React.FC<HeaderProps> = ({
             className="w-full text-left px-3.5 py-2.5 rounded-md text-amber-300 hover:bg-[#27272a] flex items-center gap-3 font-medium text-xs font-mono"
           >
             <Sparkles className="w-4 h-4 text-amber-400" />
-            OmniConvert Pro
+            OmniConvertor Pro
           </button>
         </div>
       )}
@@ -363,9 +390,10 @@ export const Header: React.FC<HeaderProps> = ({
 
             <div className="max-h-80 overflow-y-auto p-2">
               {(searchQuery ? filteredConverters : CONVERTERS).map((tool) => (
-                <div
+                <a
                   key={tool.id}
-                  onClick={() => handleNav(tool.route)}
+                  href={tool.route}
+                  onClick={(e) => handleNavLinkClick(e, tool.route)}
                   className="p-3 rounded-lg hover:bg-[#27272a] cursor-pointer flex items-center justify-between group transition-colors"
                 >
                   <div className="flex items-center gap-3">
@@ -382,7 +410,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="text-[11px] px-2 py-0.5 rounded bg-[#09090b] text-[#a1a1aa] border border-[#27272a] font-mono">
                     {tool.fromFormat} → {tool.toFormat}
                   </span>
-                </div>
+                </a>
               ))}
             </div>
           </div>

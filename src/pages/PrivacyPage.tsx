@@ -16,17 +16,24 @@ interface PrivacyPageProps {
 }
 
 export const PrivacyPage: React.FC<PrivacyPageProps> = ({ navigate }) => {
+  const handleHomeClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    navigate('/');
+  };
+
   return (
     <div className="max-w-4xl mx-auto space-y-8 py-2">
       
       {/* Back button */}
-      <button
-        onClick={() => navigate('/')}
+      <a
+        href="/"
+        onClick={handleHomeClick}
         className="inline-flex items-center gap-2 text-xs font-semibold text-[#a1a1aa] hover:text-white transition-colors cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
-        Back to Bento Hub
-      </button>
+        Back to OmniConvertor Hub
+      </a>
 
       {/* Header Bento Box */}
       <div className="p-6 rounded-xl bg-[#18181b] border border-[#27272a] space-y-3">
@@ -38,7 +45,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ navigate }) => {
           Your files never leave your device.
         </h1>
         <p className="text-[#a1a1aa] text-xs sm:text-sm leading-relaxed max-w-2xl">
-          OmniConvert Bento Suite was engineered on one uncompromising tenet: <strong>file transformations must execute purely within client browser runtime memory.</strong>
+          OmniConvertor was engineered on one uncompromising tenet: <strong>file transformations must execute purely within client browser runtime memory.</strong>
         </p>
       </div>
 
@@ -114,12 +121,13 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ navigate }) => {
           <h3 className="text-sm font-bold text-white font-mono uppercase">Ready to convert files with complete privacy?</h3>
           <p className="text-xs text-[#a1a1aa] mt-1">Select from 12 image, document, audio, and video conversion modules.</p>
         </div>
-        <button
-          onClick={() => navigate('/')}
-          className="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition-all cursor-pointer whitespace-nowrap font-mono"
+        <a
+          href="/"
+          onClick={handleHomeClick}
+          className="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition-all cursor-pointer whitespace-nowrap font-mono inline-block"
         >
           Explore All Modules
-        </button>
+        </a>
       </div>
     </div>
   );

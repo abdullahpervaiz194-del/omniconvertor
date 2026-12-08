@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, Sparkles, CheckCircle, Lightbulb, HelpCircle, ShieldCheck } from 'lucide-react';
 import { ConverterConfig } from '../types';
+import { CONVERTERS } from '../config/converters';
 import { getConverterFaqs } from '../utils/seo';
 
 // All 12 Converter components
@@ -59,13 +60,18 @@ export const ConverterPage: React.FC<ConverterPageProps> = ({ config, navigate }
       
       {/* Bento Breadcrumb & Header */}
       <div className="space-y-4 max-w-4xl mx-auto">
-        <button
-          onClick={() => navigate('/')}
+        <a
+          href="/"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            navigate('/');
+          }}
           className="inline-flex items-center gap-2 text-xs font-semibold text-[#a1a1aa] hover:text-white transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Bento Hub
-        </button>
+          Back to OmniConvertor Hub
+        </a>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-[#18181b] border border-[#27272a]">
           <div className="space-y-1.5">
@@ -161,6 +167,32 @@ export const ConverterPage: React.FC<ConverterPageProps> = ({ config, navigate }
                 {faq.answer}
               </p>
             </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Related Converters internal linking */}
+      <section className="max-w-4xl mx-auto p-5 rounded-xl bg-[#18181b] border border-[#27272a] space-y-3">
+        <h2 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
+          Related OmniConvertor Tools
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {CONVERTERS.filter((c) => c.category === config.category && c.id !== config.id).map((related) => (
+            <a
+              key={related.id}
+              href={related.route}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                navigate(related.route);
+              }}
+              className="p-3.5 rounded-lg bg-[#09090b] border border-[#27272a] hover:border-indigo-500/50 transition-colors group space-y-1"
+            >
+              <div className="text-xs font-semibold text-white group-hover:text-indigo-400 transition-colors">
+                {related.name}
+              </div>
+              <p className="text-[11px] text-[#a1a1aa] line-clamp-2">{related.shortDesc}</p>
+            </a>
           ))}
         </div>
       </section>

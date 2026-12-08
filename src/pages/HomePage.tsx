@@ -78,6 +78,12 @@ export const HomePage: React.FC<HomePageProps> = ({
     }
   };
 
+  const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, route: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    navigate(route);
+  };
+
   const filteredConverters = CONVERTERS.filter((tool) => {
     const matchesCategory = activeCategory === 'all' || tool.category === activeCategory;
     const matchesSearch = 
@@ -110,10 +116,10 @@ export const HomePage: React.FC<HomePageProps> = ({
               <span className="text-xs text-[#a1a1aa] font-mono">12 CLIENT-SIDE TOOLS</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-[#fafafa] tracking-tight">
-              Modular File Processing Hub
+              OmniConvertor — Free Private Online File Converter
             </h1>
             <p className="text-xs text-[#a1a1aa] max-w-xl">
-              High-performance WebAssembly and client-side decoders. Zero server transmissions.
+              Convert images, PDFs, Word docs, audio, and video locally in your browser with OmniConvertor (Omni Convertor). WebAssembly-powered with zero server uploads.
             </p>
           </div>
 
@@ -368,8 +374,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             
             {/* If showing all and no search query: Render the Priority Hero 2x2 Bento Tile */}
             {activeCategory === 'all' && !searchQuery && (
-              <div 
-                onClick={() => navigate(featuredTool.route)}
+              <a
+                href={featuredTool.route}
+                onClick={(e) => handleLinkClick(e, featuredTool.route)}
                 id="bento-featured-tile"
                 className="md:col-span-2 md:row-span-2 bg-gradient-to-br from-[#18181b] to-[#09090b] border border-indigo-500/30 rounded-xl p-6 flex flex-col justify-between group cursor-pointer hover:border-indigo-500/60 transition-all shadow-xl"
               >
@@ -417,7 +424,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <ArrowRight className="w-4 h-4" />
                   </div>
                 </div>
-              </div>
+              </a>
             )}
 
             {/* Render all converters as Bento Grid items */}
@@ -428,9 +435,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                 const isHeic = tool.id === 'heic-to-jpg';
 
                 return (
-                  <div
+                  <a
                     key={tool.id}
-                    onClick={() => navigate(tool.route)}
+                    href={tool.route}
+                    onClick={(e) => handleLinkClick(e, tool.route)}
                     id={`converter-card-${tool.id}`}
                     className={`bg-[#18181b] border border-[#27272a] rounded-xl p-5 flex flex-col justify-between group cursor-pointer hover:border-[#3f3f46] hover:bg-[#1e1e24] transition-all shadow-sm ${
                       isPdfToWord && activeCategory === 'all' && !searchQuery ? 'md:col-span-2' : ''
@@ -503,7 +511,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                         <ArrowRight className="w-3.5 h-3.5" />
                       </div>
                     </div>
-                  </div>
+                  </a>
                 );
               })}
           </div>
@@ -543,7 +551,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             Why Local Client-Side Conversion is Superior
           </h2>
           <p className="text-xs text-[#a1a1aa] mt-1">
-            Traditional web converters upload confidential files to external servers. All-In-One Converter computes locally.
+            Traditional web converters upload confidential files to external servers. OmniConvertor computes 100% locally.
           </p>
         </div>
 
@@ -568,7 +576,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="p-5 rounded-lg bg-[#09090b] border border-emerald-900/30 space-y-3">
             <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs font-mono uppercase">
               <ShieldCheck className="w-4 h-4" />
-              <span>All-In-One Bento Converter</span>
+              <span>OmniConvertor Local Suite</span>
             </div>
             <ul className="space-y-2 text-xs text-emerald-200/80">
               <li className="flex items-start gap-2">

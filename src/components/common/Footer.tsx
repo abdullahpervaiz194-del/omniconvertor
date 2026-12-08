@@ -8,14 +8,26 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ navigate, onSelectCategory }) => {
-  const handleCategoryClick = (catId: string) => {
+  const getCategoryHref = (catId: string) => {
+    if (catId === 'image') return '/#images';
+    if (catId === 'document') return '/#documents';
+    if (catId === 'multimedia') return '/#multimedia';
+    return '/';
+  };
+
+  const handleCategoryClick = (e: React.MouseEvent<HTMLAnchorElement>, catId: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
     if (onSelectCategory) {
       onSelectCategory(catId);
     }
-    if (catId === 'image') navigate('/#images');
-    else if (catId === 'document') navigate('/#documents');
-    else if (catId === 'multimedia') navigate('/#multimedia');
-    else navigate('/');
+    navigate(getCategoryHref(catId));
+  };
+
+  const handleRouteClick = (e: React.MouseEvent<HTMLAnchorElement>, route: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    navigate(route);
   };
   return (
     <footer className="bg-[#09090b] border-t border-[#27272a] text-[#a1a1aa] mt-16">
@@ -67,10 +79,10 @@ export const Footer: React.FC<FooterProps> = ({ navigate, onSelectCategory }) =>
               <div className="w-6 h-6 rounded bg-indigo-600 flex items-center justify-center text-white text-xs font-bold font-mono">
                 Ω
               </div>
-              <span className="text-sm font-bold text-white">OmniConvert Hub</span>
+              <span className="text-sm font-bold text-white">OmniConvertor Hub</span>
             </div>
             <p className="text-[11px] leading-relaxed text-[#71717a]">
-              The unified, privacy-first conversion hub. Convert images, documents, audio, and video directly inside your web browser.
+              The unified, privacy-first conversion hub. Convert images, documents, audio, and video directly inside your web browser with OmniConvertor.
             </p>
             <div className="inline-flex items-center gap-1.5 text-[10px] text-emerald-400 bg-[#18181b] border border-[#27272a] px-2.5 py-1 rounded font-mono">
               <CheckCircle2 className="w-3 h-3" />
@@ -82,22 +94,24 @@ export const Footer: React.FC<FooterProps> = ({ navigate, onSelectCategory }) =>
             const catTools = CONVERTERS.filter((c) => c.category === cat.id);
             return (
               <div key={cat.id} className="space-y-2.5">
-                <button
-                  onClick={() => handleCategoryClick(cat.id)}
-                  className="text-[11px] font-bold uppercase tracking-wider text-white font-mono hover:text-indigo-400 transition-colors flex items-center gap-1.5 cursor-pointer"
+                <a
+                  href={getCategoryHref(cat.id)}
+                  onClick={(e) => handleCategoryClick(e, cat.id)}
+                  className="text-[11px] font-bold uppercase tracking-wider text-white font-mono hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>{cat.name}</span>
                   <span className="text-[10px] text-[#71717a] font-normal">({catTools.length})</span>
-                </button>
+                </a>
                 <ul className="space-y-1.5 text-xs">
                   {catTools.map((tool) => (
                     <li key={tool.id}>
-                      <button
-                        onClick={() => navigate(tool.route)}
-                        className="hover:text-indigo-400 transition-colors text-[#a1a1aa] hover:underline cursor-pointer text-left text-[11px]"
+                      <a
+                        href={tool.route}
+                        onClick={(e) => handleRouteClick(e, tool.route)}
+                        className="hover:text-indigo-400 transition-colors text-[#a1a1aa] hover:underline cursor-pointer text-left text-[11px] inline-block"
                       >
                         {tool.name}
-                      </button>
+                      </a>
                     </li>
                   ))}
                 </ul>
@@ -108,28 +122,31 @@ export const Footer: React.FC<FooterProps> = ({ navigate, onSelectCategory }) =>
 
         {/* Bottom Bar */}
         <div className="pt-6 border-t border-[#27272a] flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-[#71717a] font-mono">
-          <p>© {new Date().getFullYear()} OmniConvert Bento Suite. All processing executes on your local hardware.</p>
+          <p>© {new Date().getFullYear()} OmniConvertor. All processing executes on your local hardware.</p>
           <div className="flex items-center gap-5">
-            <button
-              onClick={() => navigate('/pricing')}
+            <a
+              href="/pricing"
+              onClick={(e) => handleRouteClick(e, '/pricing')}
               className="hover:text-indigo-400 transition-colors flex items-center gap-1 cursor-pointer text-indigo-300"
             >
               <Sparkles className="w-3 h-3 text-amber-400" />
               Pricing & Proof Upload
-            </button>
-            <button
-              onClick={() => navigate('/privacy')}
+            </a>
+            <a
+              href="/privacy"
+              onClick={(e) => handleRouteClick(e, '/privacy')}
               className="hover:text-[#fafafa] transition-colors flex items-center gap-1 cursor-pointer"
             >
               <Lock className="w-3 h-3 text-emerald-400" />
               Privacy Architecture
-            </button>
-            <button
-              onClick={() => navigate('/')}
+            </a>
+            <a
+              href="/"
+              onClick={(e) => handleRouteClick(e, '/')}
               className="hover:text-[#fafafa] transition-colors cursor-pointer"
             >
               All 12 Modules
-            </button>
+            </a>
           </div>
         </div>
       </div>

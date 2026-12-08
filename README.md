@@ -1,9 +1,10 @@
-# All-In-One Converter
+# OmniConvertor — Privacy-First Online File Converter
 
-A modern, privacy-first, client-side web application for converting images, documents, audio, and video directly inside your web browser with zero server uploads.
+**OmniConvertor** (Omni Convertor) is a modern, privacy-first, client-side web application for converting images, documents, audio, and video directly inside your web browser with zero server uploads.
 
 > **"Your files. Your device. Your conversions."**
- ONLINE URL LINK : https://omniconvertor-lime.vercel.app/
+
+Live site: [OmniConvertor](https://omniconvertor-lime.vercel.app/)
 
 ## 🚀 Key Features
 
