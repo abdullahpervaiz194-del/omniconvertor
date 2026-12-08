@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, Sparkles, CheckCircle, Lightbulb, HelpCircle, ShieldCheck } from 'lucide-react';
 import { ConverterConfig } from '../types';
+import { getConverterFaqs } from '../utils/seo';
 
 // All 12 Converter components
 import { HeicToJpgConverter } from '../components/converters/HeicToJpgConverter';
@@ -144,6 +145,25 @@ export const ConverterPage: React.FC<ConverterPageProps> = ({ config, navigate }
           </div>
         </div>
       </div>
+
+      {/* Converter FAQs matching FAQPage structured data */}
+      <section className="max-w-4xl mx-auto p-5 rounded-xl bg-[#18181b] border border-[#27272a] space-y-4">
+        <h2 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
+          Frequently Asked Questions
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {getConverterFaqs(config).map((faq, idx) => (
+            <div key={idx} className="p-4 rounded-lg bg-[#09090b] border border-[#27272a] space-y-2">
+              <h3 className="text-xs font-semibold text-white leading-snug">
+                {faq.question}
+              </h3>
+              <p className="text-xs text-[#a1a1aa] leading-relaxed">
+                {faq.answer}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 };

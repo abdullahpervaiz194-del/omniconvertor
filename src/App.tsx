@@ -11,6 +11,7 @@ import { AuthProvider } from './context/AuthContext';
 import { AuthModal } from './components/auth/AuthModal';
 import { ProModal } from './components/auth/ProModal';
 import { HistoryDrawer } from './components/auth/HistoryDrawer';
+import { applyRouteSeo } from './utils/seo';
 
 function AppContent() {
   const [currentRoute, setCurrentRoute] = useState<string>(() => {
@@ -91,6 +92,10 @@ function AppContent() {
 
   // Find converter matching current route
   const activeConverter = CONVERTERS.find(c => c.route === currentRoute);
+
+  useEffect(() => {
+    applyRouteSeo(currentRoute, activeConverter);
+  }, [currentRoute, activeConverter]);
 
   return (
     <div className="min-h-screen bg-[#09090b] text-[#fafafa] flex flex-col font-sans selection:bg-indigo-600 selection:text-white">
