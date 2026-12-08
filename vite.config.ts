@@ -146,7 +146,7 @@ function renderRouteHtml(
   );
   html = html.replace(
     /<div\s+id="root"><\/div>/i,
-    () => `<div id="root">${buildInitialSeoMarkup(route, activeConverter)}</div>`
+    () => `<div id="root"></div><noscript>${buildInitialSeoMarkup(route, activeConverter)}</noscript>`
   );
 
   return html;
