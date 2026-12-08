@@ -2,15 +2,26 @@
   "trailingSlash": false,
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/",
       "has": [
         {
           "type": "host",
           "value": "omniconvertor-lime.vercel.app"
         }
       ],
-      "destination": "https://www.omniconvertor.live/:path*",
-      "permanent": true
+      "destination": "https://www.omniconvertor.live/",
+      "statusCode": 301
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "omniconvertor-lime.vercel.app"
+        }
+      ],
+      "destination": "https://www.omniconvertor.live/$1",
+      "statusCode": 301
     }
   ],
   "rewrites": [
