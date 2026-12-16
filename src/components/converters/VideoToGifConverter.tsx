@@ -6,7 +6,84 @@ import { PrivacyBadge } from '../common/PrivacyBadge';
 import { ConverterConfig, ConversionResult, ProcessingProgress } from '../../types';
 import { replaceExtension, formatBytes } from '../../utils/fileUtils';
 import { GifEncoder } from '../../utils/gifEncoder';
-import { Film, CheckCircle2, Sliders, Play, Pause, AlertTriangle } from 'lucide-react';
+import { Film, CheckCircle2, Sliders, AlertTriangle } from 'lucide-react';
+
+/**
+ * Resolves real video duration even for MediaRecorder WebM files whose initial
+ * `video.duration` reports `Infinity` in Chromium browsers.
+ */
+async function resolveVideoDuration(video: HTMLVideoElement): Promise<number> {
+  if (Number.isFinite(video.duration) && video.duration > 0) {
+    return video.duration;
+  }
+
+  return new Promise<number>((resolve) => {
+    let settled = false;
+    const finish = (dur: number) => {
+      if (settled) return;
+      settled = true;
+      video.removeEventListener('durationchange', onUpdate);
+      video.removeEventListener('timeupdate', onUpdate);
+      video.removeEventListener('seeked', onUpdate);
+      clearTimeout(timer);
+      const safeDur = Number.isFinite(dur) && dur > 0 ? dur : 3;
+      try {
+        video.currentTime = 0;
+      } catch {}
+      resolve(safeDur);
+    };
+
+    const onUpdate = () => {
+      if (Number.isFinite(video.duration) && video.duration > 0) {
+        finish(video.duration);
+      }
+    };
+
+    const timer = setTimeout(() => {
+      finish(Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 3);
+    }, 1500);
+
+    video.addEventListener('durationchange', onUpdate);
+    video.addEventListener('timeupdate', onUpdate);
+    video.addEventListener('seeked', onUpdate);
+
+    try {
+      video.currentTime = 1e7;
+    } catch {
+      finish(3);
+    }
+  });
+}
+
+/**
+ * Seeks an HTMLVideoElement reliably without deadlocking if already at targetTime.
+ */
+async function seekVideoTo(video: HTMLVideoElement, targetTime: number): Promise<void> {
+  const safeDuration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : targetTime + 0.1;
+  const clamped = Math.max(0, Math.min(targetTime, Math.max(0, safeDuration - 0.02)));
+
+  if (Math.abs(video.currentTime - clamped) < 0.005 && video.readyState >= 2) {
+    await new Promise<void>((r) => requestAnimationFrame(() => r()));
+    return;
+  }
+
+  await new Promise<void>((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      video.removeEventListener('seeked', onSeeked);
+      clearTimeout(timeout);
+      requestAnimationFrame(() => resolve());
+    };
+
+    const onSeeked = () => finish();
+    const timeout = setTimeout(finish, 2000);
+
+    video.addEventListener('seeked', onSeeked);
+    video.currentTime = clamped;
+  });
+}
 
 export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ config }) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -15,8 +92,7 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
   const [startTime, setStartTime] = useState<number>(0);
   const [endTime, setEndTime] = useState<number>(5);
   const [gifWidth, setGifWidth] = useState<number>(480);
-  const [fps, setFps] = useState<number>(12);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [fps, setFps] = useState<number>(10);
   const [progress, setProgress] = useState<ProcessingProgress>({
     status: 'idle',
     percentage: 0,
@@ -27,73 +103,122 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
 
   const videoRef = useRef<HTMLVideoElement>(null);
 
+  useEffect(() => {
+    return () => {
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
+    };
+  }, [videoUrl]);
+
   const handleFilesSelected = (files: File[]) => {
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
     const file = files[0];
     const url = URL.createObjectURL(file);
     setSelectedFile(file);
     setVideoUrl(url);
+    setDuration(0);
+    setStartTime(0);
+    setEndTime(5);
     setError(null);
     setResult(null);
   };
 
-  const handleLoadedMetadata = () => {
-    if (videoRef.current) {
-      const dur = videoRef.current.duration || 5;
-      setDuration(dur);
-      setStartTime(0);
-      setEndTime(Math.min(dur, 6)); // Default 6s max for snappy GIF
-    }
+  const handleLoadedMetadata = async () => {
+    if (!videoRef.current) return;
+    const dur = await resolveVideoDuration(videoRef.current);
+    const roundedDur = Math.max(0.5, Number(dur.toFixed(1)));
+    setDuration(roundedDur);
+    setStartTime(0);
+    setEndTime(Math.min(roundedDur, 6));
   };
 
   const handleConvert = async () => {
-    if (!selectedFile || !videoRef.current) return;
-
-    const clipDuration = Math.max(0.5, endTime - startTime);
-    const totalFrames = Math.round(clipDuration * fps);
+    if (!selectedFile || !videoUrl) return;
 
     setProgress({
       status: 'reading',
-      percentage: 10,
-      stageMessage: `Preparing to capture ${totalFrames} frames...`
+      percentage: 5,
+      stageMessage: 'Loading video stream for frame extraction...'
     });
     setError(null);
 
-    try {
-      const video = videoRef.current;
-      video.pause();
+    // Use a dedicated offscreen video element so Switching to <ProcessingState>
+    // never unmounts the video being decoded!
+    const workVideo = document.createElement('video');
+    workVideo.muted = true;
+    workVideo.playsInline = true;
+    workVideo.preload = 'auto';
+    workVideo.crossOrigin = 'anonymous';
+    workVideo.src = videoUrl;
 
-      const videoAspect = (video.videoWidth || 640) / (video.videoHeight || 480);
-      const width = gifWidth;
-      const height = Math.round(gifWidth / videoAspect);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const onReady = () => {
+          cleanup();
+          resolve();
+        };
+        const onError = () => {
+          cleanup();
+          reject(new Error('Browser could not decode this video format or codec.'));
+        };
+        const timer = setTimeout(() => {
+          cleanup();
+          if (workVideo.readyState >= 1) resolve();
+          else reject(new Error('Timed out while loading video frames.'));
+        }, 10000);
+        const cleanup = () => {
+          workVideo.removeEventListener('loadeddata', onReady);
+          workVideo.removeEventListener('canplay', onReady);
+          workVideo.removeEventListener('error', onError);
+          clearTimeout(timer);
+        };
+
+        workVideo.addEventListener('loadeddata', onReady);
+        workVideo.addEventListener('canplay', onReady);
+        workVideo.addEventListener('error', onError);
+        workVideo.load();
+      });
+
+      const resolvedDuration = await resolveVideoDuration(workVideo);
+      const effectiveStart = Math.max(0, Math.min(startTime, Math.max(0, resolvedDuration - 0.2)));
+      const effectiveEnd = Math.max(
+        effectiveStart + 0.2,
+        Math.min(endTime > effectiveStart ? endTime : resolvedDuration, resolvedDuration)
+      );
+      const clipDuration = Math.max(0.2, effectiveEnd - effectiveStart);
+      const totalFrames = Math.max(2, Math.min(300, Math.round(clipDuration * fps)));
+
+      setProgress({
+        status: 'reading',
+        percentage: 10,
+        stageMessage: `Preparing to capture ${totalFrames} frames...`
+      });
+
+      const srcWidth = workVideo.videoWidth || 640;
+      const srcHeight = workVideo.videoHeight || 360;
+      const videoAspect = srcWidth / srcHeight;
+      const width = Math.max(2, Math.min(gifWidth, srcWidth > 0 ? Math.max(gifWidth, 64) : gifWidth));
+      const height = Math.max(2, Math.round(width / videoAspect / 2) * 2);
 
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) throw new Error('Could not initialize 2D canvas context.');
 
       const encoder = new GifEncoder(width, height);
-      const frameInterval = 1 / fps;
+      const frameInterval = clipDuration / totalFrames;
       const delayMs = Math.round(1000 / fps);
 
-      let currentSec = startTime;
-      let frameCount = 0;
+      for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+        const targetSec = effectiveStart + frameIdx * frameInterval;
+        await seekVideoTo(workVideo, targetSec);
 
-      while (currentSec <= endTime && frameCount < totalFrames) {
-        // Seek video
-        await new Promise<void>((resolve) => {
-          const onSeeked = () => {
-            video.removeEventListener('seeked', onSeeked);
-            resolve();
-          };
-          video.addEventListener('seeked', onSeeked);
-          video.currentTime = currentSec;
-        });
-
-        // Draw frame to canvas
-        ctx.drawImage(video, 0, 0, width, height);
+        // Fill black background first to avoid any transparency artifacts
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(workVideo, 0, 0, width, height);
         const imgData = ctx.getImageData(0, 0, width, height);
 
-        // Add to GIF encoder
         encoder.addFrame({
           data: imgData.data,
           width,
@@ -101,15 +226,15 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
           delayMs
         });
 
-        frameCount++;
-        currentSec += frameInterval;
-
-        const pct = Math.round(10 + (frameCount / totalFrames) * 80);
+        const pct = Math.round(10 + ((frameIdx + 1) / totalFrames) * 82);
         setProgress({
           status: 'converting',
           percentage: pct,
-          stageMessage: `Rendering GIF frame ${frameCount} of ${totalFrames}...`
+          stageMessage: `Encoding GIF frame ${frameIdx + 1} of ${totalFrames}...`
         });
+
+        // Yield to UI thread so progress bar updates smoothly
+        await new Promise<void>((r) => setTimeout(r, 0));
       }
 
       setProgress({
@@ -119,6 +244,10 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
       });
 
       const gifBlob = encoder.finish();
+      if (gifBlob.size < 64) {
+        throw new Error('Generated GIF was unexpectedly empty.');
+      }
+
       const outputName = replaceExtension(selectedFile.name, '.gif');
 
       setResult({
@@ -127,7 +256,8 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
         fileSize: gifBlob.size,
         originalSize: selectedFile.size,
         originalName: selectedFile.name,
-        mimeType: 'image/gif'
+        mimeType: 'image/gif',
+        dimensions: { width, height }
       });
 
       setProgress({ status: 'complete', percentage: 100, stageMessage: 'Done!' });
@@ -135,6 +265,10 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
       console.error('Video to GIF error:', err);
       setError(`GIF creation failed: ${err.message || 'Frame rendering error'}`);
       setProgress({ status: 'error', percentage: 0, stageMessage: 'Failed' });
+    } finally {
+      workVideo.pause();
+      workVideo.removeAttribute('src');
+      workVideo.load();
     }
   };
 
@@ -142,17 +276,26 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     setSelectedFile(null);
     setVideoUrl(null);
+    setDuration(0);
     setResult(null);
     setError(null);
     setProgress({ status: 'idle', percentage: 0, stageMessage: '' });
   };
 
-  const clipLength = Math.max(0.1, Number((endTime - startTime).toFixed(1)));
+  const safeMaxDuration = duration > 0 ? duration : 10;
+  const clipLength = Math.max(0.2, Number((endTime - startTime).toFixed(1)));
 
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       {result ? (
-        <ResultCard result={result} onReset={handleReset} />
+        <ResultCard
+          result={result}
+          onReset={handleReset}
+          toolId={config.id}
+          fromFormat={config.fromFormat}
+          toFormat={config.toFormat}
+          category={config.category}
+        />
       ) : progress.status !== 'idle' && progress.status !== 'error' ? (
         <ProcessingState progress={progress} />
       ) : !selectedFile ? (
@@ -178,13 +321,13 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
               <div>
                 <h4 className="font-semibold text-white text-sm sm:text-base font-mono">{selectedFile.name}</h4>
                 <p className="text-xs text-slate-400">
-                  {formatBytes(selectedFile.size)} • Duration: {duration.toFixed(1)}s
+                  {formatBytes(selectedFile.size)} • Duration: {duration > 0 ? `${duration.toFixed(1)}s` : 'Detecting...'}
                 </p>
               </div>
             </div>
             <button
               onClick={handleReset}
-              className="text-xs text-slate-400 hover:text-slate-200 underline"
+              className="text-xs text-slate-400 hover:text-slate-200 underline cursor-pointer"
             >
               Choose different file
             </button>
@@ -197,6 +340,7 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
                 ref={videoRef}
                 src={videoUrl}
                 controls
+                playsInline
                 onLoadedMetadata={handleLoadedMetadata}
                 className="max-h-[300px] w-auto"
               />
@@ -211,7 +355,7 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
                 Clip Scrubber & Trim Range
               </h5>
               <span className="text-xs font-mono font-bold text-amber-400 bg-amber-950/60 border border-amber-800 px-2 py-0.5 rounded-md">
-                Selected Clip: {clipLength}s ({Math.round(clipLength * fps)} frames)
+                Selected Clip: {clipLength}s ({Math.max(2, Math.round(clipLength * fps))} frames)
               </span>
             </div>
 
@@ -224,7 +368,7 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
                 <input
                   type="range"
                   min="0"
-                  max={Math.max(0, endTime - 0.5)}
+                  max={Math.max(0, Number((endTime - 0.2).toFixed(1)))}
                   step="0.1"
                   value={startTime}
                   onChange={(e) => {
@@ -243,10 +387,10 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
                 </div>
                 <input
                   type="range"
-                  min={startTime + 0.5}
-                  max={duration || 10}
+                  min={Math.min(safeMaxDuration, Number((startTime + 0.2).toFixed(1)))}
+                  max={safeMaxDuration}
                   step="0.1"
-                  value={endTime}
+                  value={Math.min(endTime, safeMaxDuration)}
                   onChange={(e) => {
                     const val = parseFloat(e.target.value);
                     setEndTime(val);
@@ -275,7 +419,7 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
                     key={w}
                     type="button"
                     onClick={() => setGifWidth(w)}
-                    className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-all ${
+                    className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                       gifWidth === w
                         ? 'bg-amber-600 border-amber-500 text-white shadow-md'
                         : 'bg-slate-800 border-slate-700 text-slate-300'
@@ -295,7 +439,7 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
                     key={f}
                     type="button"
                     onClick={() => setFps(f)}
-                    className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-all ${
+                    className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                       fps === f
                         ? 'bg-amber-600 border-amber-500 text-white shadow-md'
                         : 'bg-slate-800 border-slate-700 text-slate-300'

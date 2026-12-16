@@ -1,14 +1,25 @@
 /**
  * Interactive Sample File Generators
- * Allows users to test any conversion module instantly with 1 click without needing local files!
+ * Generates valid, standards-compliant sample assets in-browser for all 12 converters.
  */
 
 import { jsPDF } from 'jspdf';
 import * as XLSX from 'xlsx';
+import {
+  Document,
+  Paragraph,
+  TextRun,
+  HeadingLevel,
+  Table,
+  TableRow,
+  TableCell,
+  WidthType,
+  Packer
+} from 'docx';
 
 // 1. Create a rich Sample Canvas Image
 export async function createSampleImageBlob(
-  text: string = 'OmniConvert Sample',
+  text: string = 'OmniConvertor Sample',
   type: 'image/png' | 'image/webp' | 'image/jpeg' = 'image/png',
   width: number = 800,
   height: number = 600
@@ -47,16 +58,19 @@ export async function createSampleImageBlob(
     ctx.stroke();
   }
 
-  // Text Box
+  // Text Box (start fresh path so roundRect does not join previous grid lines)
   ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-  ctx.roundRect 
-    ? ctx.roundRect(width * 0.1, height * 0.35, width * 0.8, height * 0.3, 16)
-    : ctx.fillRect(width * 0.1, height * 0.35, width * 0.8, height * 0.3);
-  ctx.fill();
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(width * 0.1, height * 0.35, width * 0.8, height * 0.3, 16);
+    ctx.fill();
+  } else {
+    ctx.fillRect(width * 0.1, height * 0.35, width * 0.8, height * 0.3);
+  }
 
   // Typography
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 36px monospace';
+  ctx.font = 'bold 34px monospace';
   ctx.textAlign = 'center';
   ctx.fillText(text, width / 2, height / 2 - 10);
 
@@ -72,7 +86,50 @@ export async function createSampleImageBlob(
   });
 }
 
-// 2. Create Sample SVG Text / Blob
+// 1b. Create a clean, flat-color Sample PNG Logo (ideal for PNG to SVG vectorization)
+export async function createSampleLogoPngBlob(): Promise<Blob> {
+  const width = 400;
+  const height = 300;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas not supported');
+
+  // Flat dark background
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, width, height);
+
+  // Clean geometric icon badge (solid colors trace cleanly into crisp SVG paths)
+  ctx.fillStyle = '#4f46e5';
+  ctx.beginPath();
+  ctx.arc(200, 125, 76, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#f97316';
+  ctx.beginPath();
+  ctx.moveTo(212, 68);
+  ctx.lineTo(164, 134);
+  ctx.lineTo(198, 134);
+  ctx.lineTo(186, 184);
+  ctx.lineTo(238, 114);
+  ctx.lineTo(202, 114);
+  ctx.closePath();
+  ctx.fill();
+
+  // Accent bar
+  ctx.fillStyle = '#10b981';
+  ctx.fillRect(110, 224, 180, 14);
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('Failed to generate sample PNG logo'));
+    }, 'image/png');
+  });
+}
+
+// 2. Create Sample SVG Blob
 export function createSampleSvgBlob(): Blob {
   const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
 <svg width="800" height="600" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
@@ -86,18 +143,18 @@ export function createSampleSvgBlob(): Blob {
       <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000" flood-opacity="0.5"/>
     </filter>
   </defs>
-  
+
   <rect width="800" height="600" rx="24" fill="url(#grad1)" />
-  
+
   <circle cx="160" cy="140" r="80" fill="rgba(255,255,255,0.18)" />
   <circle cx="680" cy="460" r="120" fill="rgba(255,255,255,0.12)" />
   <polygon points="400,60 480,180 320,180" fill="rgba(255,255,255,0.22)" />
-  
+
   <!-- Central Badge -->
   <g filter="url(#shadow)">
     <rect x="120" y="200" width="560" height="200" rx="16" fill="#0f172a" opacity="0.92" />
-    <text x="400" y="280" fill="#38bdf8" font-size="34" font-weight="bold" font-family="monospace" text-anchor="middle">
-      OmniConvert Vector Logo
+    <text x="400" y="280" fill="#38bdf8" font-size="32" font-weight="bold" font-family="monospace" text-anchor="middle">
+      OmniConvertor Vector Logo
     </text>
     <text x="400" y="325" fill="#e2e8f0" font-size="18" font-family="sans-serif" text-anchor="middle">
       Scalable 2D Vector Graphic with Alpha Transparency
@@ -109,7 +166,7 @@ export function createSampleSvgBlob(): Blob {
   return new Blob([svgContent], { type: 'image/svg+xml' });
 }
 
-// 3. Create Sample PDF
+// 3. Create Sample PDF Blob
 export function createSamplePdfBlob(): Blob {
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -123,11 +180,11 @@ export function createSamplePdfBlob(): Blob {
 
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(20);
-  doc.text('OmniConvert Sample Document', 20, 22);
+  doc.text('OmniConvertor Sample Document', 20, 22);
 
   doc.setFontSize(10);
   doc.setTextColor(199, 210, 254);
-  doc.text('Client-Side Extraction & OCR Verification Benchmark', 20, 32);
+  doc.text('Client-Side Extraction & Document Verification Benchmark', 20, 32);
 
   // Body content
   doc.setTextColor(30, 41, 59);
@@ -136,9 +193,9 @@ export function createSamplePdfBlob(): Blob {
 
   doc.setFontSize(10);
   doc.setTextColor(71, 85, 105);
-  const summary = 
+  const summary =
     'This test document is generated locally to demonstrate real-time in-browser PDF parsing, ' +
-    'text layer reconstruction, table analysis, and high-fidelity Word/OCR conversion without transmitting ' +
+    'text layer reconstruction, table analysis, and high-fidelity Word conversion without transmitting ' +
     'any bytes to external third-party cloud servers.';
   doc.text(doc.splitTextToSize(summary, 170), 20, 65);
 
@@ -172,29 +229,134 @@ export function createSamplePdfBlob(): Blob {
   // Footer
   doc.setFontSize(8);
   doc.setTextColor(148, 163, 184);
-  doc.text('Generated via OmniConvert • 100% Client-Side Engine', 20, 280);
+  doc.text('Generated via OmniConvertor • 100% Client-Side Engine', 20, 280);
 
   return doc.output('blob');
 }
 
-// 4. Create Sample Excel (XLSX)
+// 3b. Create a genuine, standards-compliant Sample Word (.docx) ZIP Blob
+export async function createSampleDocxBlob(): Promise<Blob> {
+  const doc = new Document({
+    sections: [
+      {
+        properties: {},
+        children: [
+          new Paragraph({
+            text: 'OmniConvertor Project Brief',
+            heading: HeadingLevel.HEADING_1,
+            spacing: { after: 200 }
+          }),
+          new Paragraph({
+            children: [
+              new TextRun(
+                'This genuine Microsoft Word (.docx) document was generated directly inside your browser so you can test local Word-to-PDF conversion with zero server uploads.'
+              )
+            ],
+            spacing: { after: 200 }
+          }),
+          new Paragraph({
+            text: 'Key Highlights',
+            heading: HeadingLevel.HEADING_2,
+            spacing: { before: 120, after: 120 }
+          }),
+          new Paragraph({
+            text: '100% client-side DOCX XML parsing via Mammoth.js and jsPDF',
+            bullet: { level: 0 }
+          }),
+          new Paragraph({
+            text: 'Preserves headings, paragraphs, bullet lists, and structured tables',
+            bullet: { level: 0 }
+          }),
+          new Paragraph({
+            text: 'Zero external file uploads or cloud document storage',
+            bullet: { level: 0 },
+            spacing: { after: 240 }
+          }),
+          new Paragraph({
+            text: 'Conversion Summary Table',
+            heading: HeadingLevel.HEADING_2,
+            spacing: { before: 120, after: 120 }
+          }),
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            rows: [
+              new TableRow({
+                children: [
+                  new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: 'Module', bold: true })] })] }),
+                  new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: 'Processing Mode', bold: true })] })] }),
+                  new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: 'Privacy Level', bold: true })] })] })
+                ]
+              }),
+              new TableRow({
+                children: [
+                  new TableCell({ children: [new Paragraph('Word to PDF')] }),
+                  new TableCell({ children: [new Paragraph('Browser Runtime')] }),
+                  new TableCell({ children: [new Paragraph('Zero Upload')] })
+                ]
+              }),
+              new TableRow({
+                children: [
+                  new TableCell({ children: [new Paragraph('Excel to PDF')] }),
+                  new TableCell({ children: [new Paragraph('Browser Runtime')] }),
+                  new TableCell({ children: [new Paragraph('Zero Upload')] })
+                ]
+              })
+            ]
+          })
+        ]
+      }
+    ]
+  });
+
+  return Packer.toBlob(doc);
+}
+
+// 4. Create Sample Excel (XLSX) with merged banner, currency formats, and multi-sheet layout
 export function createSampleExcelBlob(): Blob {
   const wb = XLSX.utils.book_new();
 
   const data = [
-    ['Quarterly Performance Report - 2026', '', '', '', ''],
-    ['Region', 'Category', 'Units Sold', 'Unit Price ($)', 'Total Revenue ($)'],
-    ['North America', 'Pro Subscription', 1420, 9.00, 12780.00],
-    ['Europe', 'Pro Subscription', 980, 9.00, 8820.00],
-    ['Asia Pacific', 'Enterprise License', 120, 99.00, 11880.00],
-    ['Latin America', 'Pro Subscription', 450, 9.00, 4050.00],
-    ['', '', '', 'Total:', 37530.00]
+    ['Quarterly Performance Report — 2026', '', '', '', ''],
+    ['Region', 'Category', 'Units Sold', 'Unit Price', 'Total Revenue'],
+    ['North America', 'Pro Subscription', 1420, 9.0, 12780.0],
+    ['Europe', 'Pro Subscription', 980, 9.0, 8820.0],
+    ['Asia Pacific', 'Enterprise License', 120, 99.0, 11880.0],
+    ['Latin America', 'Pro Subscription', 450, 9.0, 4050.0],
+    ['Total', '', 2970, '', 37530.0]
   ];
 
   const ws = XLSX.utils.aoa_to_sheet(data);
-  ws['!cols'] = [{ wch: 18 }, { wch: 20 }, { wch: 14 }, { wch: 16 }, { wch: 18 }];
+  ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }];
+  ws['!cols'] = [{ wch: 18 }, { wch: 22 }, { wch: 14 }, { wch: 14 }, { wch: 18 }];
+
+  // Apply Excel display formats so numbers & currency align cleanly in PDF
+  for (let r = 2; r <= 6; r++) {
+    const unitsCell = ws[XLSX.utils.encode_cell({ r, c: 2 })];
+    if (unitsCell && typeof unitsCell.v === 'number') unitsCell.z = '#,##0';
+    const priceCell = ws[XLSX.utils.encode_cell({ r, c: 3 })];
+    if (priceCell && typeof priceCell.v === 'number') priceCell.z = '$#,##0.00';
+    const revCell = ws[XLSX.utils.encode_cell({ r, c: 4 })];
+    if (revCell && typeof revCell.v === 'number') revCell.z = '$#,##0.00';
+  }
 
   XLSX.utils.book_append_sheet(wb, ws, 'Financial Summary');
+
+  // Second sheet for multi-sheet conversion testing
+  const sheet2Data = [
+    ['Quarter', 'Active Users', 'Conversion Rate', 'Avg Latency (ms)'],
+    ['Q1 2026', 14500, '98.4%', 42],
+    ['Q2 2026', 21800, '99.1%', 38],
+    ['Q3 2026', 31250, '99.3%', 34],
+    ['Q4 2026', 44900, '99.6%', 29]
+  ];
+  const ws2 = XLSX.utils.aoa_to_sheet(sheet2Data);
+  ws2['!cols'] = [{ wch: 14 }, { wch: 16 }, { wch: 18 }, { wch: 18 }];
+  for (let r = 1; r <= 4; r++) {
+    const usersCell = ws2[XLSX.utils.encode_cell({ r, c: 1 })];
+    if (usersCell && typeof usersCell.v === 'number') usersCell.z = '#,##0';
+  }
+  XLSX.utils.book_append_sheet(wb, ws2, 'Growth Metrics');
+
   const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   return new Blob([wbout], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -209,10 +371,9 @@ export function createSampleAudioWavBlob(durationSeconds: number = 3): Blob {
   const buffer = new ArrayBuffer(44 + numSamples * 2);
   const view = new DataView(buffer);
 
-  // Write WAV Header
-  function writeString(offset: number, string: string) {
-    for (let i = 0; i < string.length; i++) {
-      view.setUint8(offset + i, string.charCodeAt(i));
+  function writeString(offset: number, str: string) {
+    for (let i = 0; i < str.length; i++) {
+      view.setUint8(offset + i, str.charCodeAt(i));
     }
   }
 
@@ -230,8 +391,8 @@ export function createSampleAudioWavBlob(durationSeconds: number = 3): Blob {
   writeString(36, 'data');
   view.setUint32(40, numSamples * 2, true);
 
-  // Write melodic synth tone (arpeggio sequence)
-  const notes = [440, 554.37, 659.25, 880]; // A4, C#5, E5, A5
+  // Melodic arpeggio sequence (A4, C#5, E5, A5)
+  const notes = [440, 554.37, 659.25, 880];
   let offset = 44;
   for (let i = 0; i < numSamples; i++) {
     const time = i / sampleRate;
@@ -247,101 +408,225 @@ export function createSampleAudioWavBlob(durationSeconds: number = 3): Blob {
   return new Blob([buffer], { type: 'audio/wav' });
 }
 
-// 6. Create Sample Video (WebM / MP4 recording of dynamic canvas)
-export async function createSampleVideoBlob(durationMs: number = 3000): Promise<Blob> {
+// 6. Create Sample Video (animated canvas + optional real synthesized audio track)
+export async function createSampleVideoBlob(
+  durationMs: number = 2500,
+  includeAudio: boolean = true
+): Promise<{ blob: Blob; ext: string; mimeType: string }> {
+  if (typeof MediaRecorder === 'undefined') {
+    throw new Error('MediaRecorder is not supported in this browser.');
+  }
+
   const canvas = document.createElement('canvas');
   canvas.width = 640;
   canvas.height = 360;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas not supported');
 
-  const stream = canvas.captureStream(30);
-  let mimeType = 'video/webm;codecs=vp8,opus';
-  if (!MediaRecorder.isTypeSupported(mimeType)) {
-    mimeType = 'video/webm';
+  // Draw initial frame immediately before starting recorder
+  const drawFrame = (progress: number, remainingSec: string) => {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 640, 360);
+
+    // Animated background accent gradient
+    const cx = 320;
+    const cy = 180;
+    const angle = progress * Math.PI * 4;
+
+    ctx.strokeStyle = '#6366f1';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 72, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner animated progress arc
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 52, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+    ctx.stroke();
+
+    // Orbiting dot
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(angle) * 72, cy + Math.sin(angle) * 72, 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Title
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('OmniConvertor Video Engine', cx, cy - 108);
+
+    // Status bar
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(170, cy + 124, 300, 10);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(170, cy + 124, Math.round(300 * progress), 10);
+
+    ctx.font = '15px monospace';
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText(`Sample Stream • ${remainingSec}s`, cx, cy + 108);
+  };
+
+  drawFrame(0, (durationMs / 1000).toFixed(1));
+
+  const canvasStream = canvas.captureStream(30);
+  const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
+
+  // Synthesize a genuine audio track when requested (critical for Video to MP3!)
+  let audioCtx: AudioContext | null = null;
+  if (includeAudio) {
+    try {
+      const AudioCtxCtor = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioCtxCtor) {
+        audioCtx = new AudioCtxCtor();
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+        const dest = audioCtx.createMediaStreamDestination();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+
+        const notes = [440, 554.37, 659.25, 880, 659.25, 554.37];
+        const now = audioCtx.currentTime;
+        const stepSec = (durationMs / 1000) / notes.length;
+        notes.forEach((freq, idx) => {
+          osc.frequency.setValueAtTime(freq, now + idx * stepSec);
+        });
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.25, now + 0.08);
+        gain.gain.setValueAtTime(0.25, now + Math.max(0.2, durationMs / 1000 - 0.15));
+        gain.gain.exponentialRampToValueAtTime(0.001, now + durationMs / 1000);
+
+        osc.connect(gain);
+        gain.connect(dest);
+        osc.start(now);
+        osc.stop(now + durationMs / 1000 + 0.05);
+
+        tracks.push(...dest.stream.getAudioTracks());
+      }
+    } catch (e) {
+      console.warn('Could not attach synthetic audio track to sample video:', e);
+    }
   }
 
-  const recorder = new MediaRecorder(stream, { mimeType });
-  const chunks: Blob[] = [];
+  const combinedStream = new MediaStream(tracks);
 
+  const candidates = includeAudio
+    ? [
+        'video/webm;codecs=vp8,opus',
+        'video/webm;codecs=vp9,opus',
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/webm',
+        'video/mp4'
+      ]
+    : [
+        'video/webm;codecs=vp8',
+        'video/webm;codecs=vp9',
+        'video/webm',
+        'video/mp4'
+      ];
+
+  const supportedMime = candidates.find((t) => MediaRecorder.isTypeSupported(t));
+  const recorder = supportedMime
+    ? new MediaRecorder(combinedStream, { mimeType: supportedMime })
+    : new MediaRecorder(combinedStream);
+
+  const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => {
     if (e.data && e.data.size > 0) chunks.push(e.data);
   };
 
   recorder.start();
-
   const startTime = performance.now();
-  return new Promise((resolve) => {
+
+  return new Promise((resolve, reject) => {
+    let stopped = false;
+
+    const cleanup = () => {
+      tracks.forEach((t) => {
+        try { t.stop(); } catch {}
+      });
+      if (audioCtx && audioCtx.state !== 'closed') {
+        audioCtx.close().catch(() => {});
+      }
+    };
+
+    const stopRecording = () => {
+      if (stopped) return;
+      stopped = true;
+      clearInterval(interval);
+      clearTimeout(safetyTimer);
+      if (recorder.state !== 'inactive') {
+        try {
+          recorder.stop();
+        } catch {
+          cleanup();
+          reject(new Error('Failed to finalize sample video recording.'));
+        }
+      }
+    };
+
     const interval = setInterval(() => {
       const elapsed = performance.now() - startTime;
       const progress = Math.min(1, elapsed / durationMs);
-
-      // Render video frame
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, 0, 640, 360);
-
-      // Orbiting animated rings
-      const cx = 320;
-      const cy = 180;
-      const angle = progress * Math.PI * 4;
-
-      ctx.strokeStyle = '#6366f1';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 70, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.fillStyle = '#ec4899';
-      ctx.beginPath();
-      ctx.arc(cx + Math.cos(angle) * 70, cy + Math.sin(angle) * 70, 14, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Text Countdown
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 24px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('OmniConvert Video Engine', cx, cy - 100);
-
-      ctx.font = '16px monospace';
-      ctx.fillStyle = '#38bdf8';
-      const remainingSec = Math.max(0, ((durationMs - elapsed) / 1000)).toFixed(1);
-      ctx.fillText(`Live Stream • ${remainingSec}s`, cx, cy + 110);
+      const remainingSec = Math.max(0, (durationMs - elapsed) / 1000).toFixed(1);
+      drawFrame(progress, remainingSec);
 
       if (progress >= 1) {
-        clearInterval(interval);
-        recorder.stop();
+        stopRecording();
       }
     }, 1000 / 30);
 
+    const safetyTimer = setTimeout(stopRecording, durationMs + 1500);
+
+    recorder.onerror = () => {
+      clearInterval(interval);
+      clearTimeout(safetyTimer);
+      cleanup();
+      reject(new Error('MediaRecorder failed while generating sample video.'));
+    };
+
     recorder.onstop = () => {
-      resolve(new Blob(chunks, { type: 'video/webm' }));
+      clearInterval(interval);
+      clearTimeout(safetyTimer);
+      cleanup();
+      const actualMime = (recorder.mimeType || supportedMime || 'video/webm').split(';')[0];
+      const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
+      const blob = new Blob(chunks, { type: actualMime });
+      resolve({ blob, ext, mimeType: actualMime });
     };
   });
 }
 
-// 7. Master Sample File Provider for any tool ID
+// 7. Master Sample File Provider for all 12 tool IDs
 export async function getSampleFileForTool(toolId: string): Promise<File> {
   switch (toolId) {
     case 'heic-to-jpg': {
-      const blob = await createSampleImageBlob('HEIC Sample Photo', 'image/jpeg');
+      // Sample JPEG wrapped with .heic extension; HeicToJpgConverter handles both native HEIC and browser-readable fallback cleanly
+      const blob = await createSampleImageBlob('OmniConvertor HEIC Sample', 'image/jpeg');
       return new File([blob], 'sample_portrait.heic', { type: 'image/heic' });
     }
     case 'webp-to-png': {
-      const blob = await createSampleImageBlob('WEBP High-Res Image', 'image/webp');
-      return new File([blob], 'sample_graphic.webp', { type: 'image/webp' });
+      const blob = await createSampleImageBlob('OmniConvertor WebP', 'image/webp');
+      return new File([blob], 'sample_graphic.webp', { type: blob.type || 'image/webp' });
     }
     case 'png-to-svg': {
-      const blob = await createSampleImageBlob('Vector Logo Asset', 'image/png');
-      return new File([blob], 'sample_icon.png', { type: 'image/png' });
+      const blob = await createSampleLogoPngBlob();
+      return new File([blob], 'sample_logo.png', { type: 'image/png' });
     }
     case 'svg-to-png': {
       const blob = createSampleSvgBlob();
       return new File([blob], 'sample_vector.svg', { type: 'image/svg+xml' });
     }
     case 'word-to-pdf': {
-      const docxText = 'This is a sample document for conversion to PDF.\n\nSection 1: Overview\nOmniConvert converts documents client-side.';
-      const blob = new Blob([docxText], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
-      return new File([blob], 'sample_document.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+      const blob = await createSampleDocxBlob();
+      return new File([blob], 'sample_document.docx', {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      });
     }
     case 'pdf-to-word': {
       const blob = createSamplePdfBlob();
@@ -349,28 +634,30 @@ export async function getSampleFileForTool(toolId: string): Promise<File> {
     }
     case 'excel-to-pdf': {
       const blob = createSampleExcelBlob();
-      return new File([blob], 'sample_financials.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      return new File([blob], 'sample_financials.xlsx', {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
     }
     case 'image-to-pdf': {
-      const blob = await createSampleImageBlob('Multi-Page Image Sheet', 'image/png');
+      const blob = await createSampleImageBlob('OmniConvertor Scan', 'image/png');
       return new File([blob], 'sample_scan.png', { type: 'image/png' });
     }
     case 'audio-to-mp4': {
-      const blob = createSampleAudioWavBlob(4);
+      const blob = createSampleAudioWavBlob(3);
       return new File([blob], 'sample_track.wav', { type: 'audio/wav' });
     }
     case 'video-to-mp3': {
-      const blob = await createSampleVideoBlob(3000);
-      return new File([blob], 'sample_recording.mp4', { type: 'video/mp4' });
+      const { blob, ext, mimeType } = await createSampleVideoBlob(2500, true);
+      return new File([blob], `sample_recording.${ext}`, { type: mimeType });
     }
     case 'mov-to-mp4': {
-      const blob = await createSampleVideoBlob(3000);
-      return new File([blob], 'sample_clip.mov', { type: 'video/quicktime' });
+      const { blob, mimeType } = await createSampleVideoBlob(2500, true);
+      return new File([blob], 'sample_clip.mov', { type: mimeType });
     }
     case 'video-to-gif':
     default: {
-      const blob = await createSampleVideoBlob(3000);
-      return new File([blob], 'sample_motion.mp4', { type: 'video/mp4' });
+      const { blob, ext, mimeType } = await createSampleVideoBlob(2500, false);
+      return new File([blob], `sample_motion.${ext}`, { type: mimeType });
     }
   }
 }

@@ -57,6 +57,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
       const selectedFiles = Array.from(e.target.files) as File[];
       processFiles(selectedFiles);
     }
+    e.target.value = '';
   };
 
   const handleLoadSample = async (e: React.MouseEvent) => {
@@ -151,6 +152,10 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
             <button
               type="button"
               id="upload-select-file-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                inputRef.current?.click();
+              }}
               className="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/30 transition-all cursor-pointer"
             >
               Select {multiple ? 'Files' : 'File'}

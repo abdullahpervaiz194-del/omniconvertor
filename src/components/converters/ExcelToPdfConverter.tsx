@@ -96,7 +96,14 @@ export const ExcelToPdfConverter: React.FC<{ config: ConverterConfig }> = ({ con
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       {result ? (
-        <ResultCard result={result} onReset={handleReset} />
+        <ResultCard
+          result={result}
+          onReset={handleReset}
+          toolId={config.id}
+          fromFormat={config.fromFormat}
+          toFormat={config.toFormat}
+          category={config.category}
+        />
       ) : progress.status !== 'idle' && progress.status !== 'error' ? (
         <ProcessingState progress={progress} />
       ) : !selectedFile ? (

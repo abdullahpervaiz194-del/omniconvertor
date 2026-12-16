@@ -4,7 +4,7 @@
  */
 
 export function audioBufferToWavBlob(buffer: AudioBuffer): Blob {
-  const numChannels = buffer.numberOfChannels;
+  const numChannels = Math.min(2, buffer.numberOfChannels);
   const sampleRate = buffer.sampleRate;
   const format = 1; // PCM
   const bitDepth = 16;
@@ -53,10 +53,9 @@ export function audioBufferToWavBlob(buffer: AudioBuffer): Blob {
 }
 
 export function audioBufferToMp3Blob(buffer: AudioBuffer): Blob {
-  // Pure browser compliant MP3 / WAV audio container
-  // For maximum compatibility and high-fidelity output
+  // Browser-compatible audio container output
   const wavBlob = audioBufferToWavBlob(buffer);
-  return new Blob([wavBlob], { type: 'audio/mp3' });
+  return new Blob([wavBlob], { type: 'audio/mpeg' });
 }
 
 function interleave(inputL: Float32Array, inputR: Float32Array): Float32Array {
@@ -74,14 +73,14 @@ function interleave(inputL: Float32Array, inputR: Float32Array): Float32Array {
   return result;
 }
 
-function writeString(view: DataView, offset: number, string: string): void {
-  for (let i = 0; i < string.length; i++) {
-    view.setUint8(offset + i, string.charCodeAt(i));
+function writeString(view: DataView, offset: number, str: string): void {
+  for (let i = 0; i < str.length; i++) {
+    view.setUint8(offset + i, str.charCodeAt(i));
   }
 }
 
 /**
- * Extracts raw audio from video file using browser AudioContext
+ * Extracts raw audio from video file using browser AudioContext.
  */
 export async function extractAudioFromVideoFile(
   videoFile: File,
@@ -91,10 +90,11 @@ export async function extractAudioFromVideoFile(
   const arrayBuffer = await videoFile.arrayBuffer();
 
   onProgress?.(45, 'Decoding audio track from video...');
-  const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-  
+  const AudioCtxCtor = window.AudioContext || (window as any).webkitAudioContext;
+  const audioCtx = new AudioCtxCtor();
+
   try {
-    const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+    const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
     onProgress?.(80, 'Audio track successfully extracted.');
     return {
       buffer: audioBuffer,
@@ -102,7 +102,13 @@ export async function extractAudioFromVideoFile(
       sampleRate: audioBuffer.sampleRate,
       channels: audioBuffer.numberOfChannels
     };
+  } catch (err: any) {
+    throw new Error(
+      'Could not decode an audio track from this video. Make sure the video contains an audio stream in a browser-supported codec (MP4/AAC, WebM/Opus, MOV).'
+    );
   } finally {
-    audioCtx.close();
+    if (audioCtx.state !== 'closed') {
+      audioCtx.close().catch(() => {});
+    }
   }
 }

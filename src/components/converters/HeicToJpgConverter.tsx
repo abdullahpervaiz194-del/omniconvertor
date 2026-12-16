@@ -5,7 +5,7 @@ import { ProcessingState } from '../common/ProcessingState';
 import { ResultCard } from '../common/ResultCard';
 import { PrivacyBadge } from '../common/PrivacyBadge';
 import { ConverterConfig, ConversionResult, ProcessingProgress } from '../../types';
-import { replaceExtension, formatBytes } from '../../utils/fileUtils';
+import { replaceExtension, formatBytes, loadImageFromFile } from '../../utils/fileUtils';
 import { Sliders, CheckCircle2, FileImage } from 'lucide-react';
 
 export const HeicToJpgConverter: React.FC<{ config: ConverterConfig }> = ({ config }) => {
@@ -43,11 +43,60 @@ export const HeicToJpgConverter: React.FC<{ config: ConverterConfig }> = ({ conf
         stageMessage: `Converting to ${targetFormat.toUpperCase()} format...`
       });
 
-      const conversionResult = await heic2any({
-        blob: selectedFile,
-        toType: targetFormat === 'jpeg' ? 'image/jpeg' : 'image/png',
-        quality: targetFormat === 'jpeg' ? quality : undefined
-      });
+      const targetMime = targetFormat === 'jpeg' ? 'image/jpeg' : 'image/png';
+
+      // Check file magic bytes: true HEIC/HEIF uses ISOBMFF 'ftyp' at bytes 4..7.
+      // Browser-readable images (JPEG/PNG/WebP, including samples or misnamed .heic files)
+      // throw ERR_USER in heic2any, so transcode them cleanly via Canvas instead.
+      const headerBytes = new Uint8Array(await selectedFile.slice(0, 12).arrayBuffer());
+      const isIsoBmffHeic =
+        headerBytes.length >= 8 &&
+        headerBytes[4] === 0x66 && // f
+        headerBytes[5] === 0x74 && // t
+        headerBytes[6] === 0x79 && // y
+        headerBytes[7] === 0x70;   // p
+
+      const transcodeViaCanvas = async (file: File): Promise<Blob> => {
+        const img = await loadImageFromFile(file);
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas 2D context unavailable.');
+        if (targetFormat === 'jpeg') {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        ctx.drawImage(img, 0, 0);
+        return new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob(
+            (b) => (b ? resolve(b) : reject(new Error('Failed to encode image canvas.'))),
+            targetMime,
+            targetFormat === 'jpeg' ? quality : undefined
+          );
+        });
+      };
+
+      let outputBlob: Blob;
+      if (isIsoBmffHeic) {
+        try {
+          const conversionResult = await heic2any({
+            blob: selectedFile,
+            toType: targetMime,
+            quality: targetFormat === 'jpeg' ? quality : undefined
+          });
+          outputBlob = Array.isArray(conversionResult) ? conversionResult[0] : conversionResult;
+        } catch (heicErr: any) {
+          const msg = String(heicErr?.message || heicErr || '').toLowerCase();
+          if (msg.includes('already browser readable') || heicErr?.code === 1) {
+            outputBlob = await transcodeViaCanvas(selectedFile);
+          } else {
+            throw heicErr;
+          }
+        }
+      } else {
+        outputBlob = await transcodeViaCanvas(selectedFile);
+      }
 
       setProgress({
         status: 'building',
@@ -55,7 +104,6 @@ export const HeicToJpgConverter: React.FC<{ config: ConverterConfig }> = ({ conf
         stageMessage: 'Finalizing image file...'
       });
 
-      const outputBlob = Array.isArray(conversionResult) ? conversionResult[0] : conversionResult;
       const newExt = targetFormat === 'jpeg' ? '.jpg' : '.png';
       const outputName = replaceExtension(selectedFile.name, newExt);
 
@@ -65,7 +113,7 @@ export const HeicToJpgConverter: React.FC<{ config: ConverterConfig }> = ({ conf
         fileSize: outputBlob.size,
         originalSize: selectedFile.size,
         originalName: selectedFile.name,
-        mimeType: targetFormat === 'jpeg' ? 'image/jpeg' : 'image/png'
+        mimeType: targetMime
       });
 
       setProgress({ status: 'complete', percentage: 100, stageMessage: 'Done!' });
@@ -90,7 +138,14 @@ export const HeicToJpgConverter: React.FC<{ config: ConverterConfig }> = ({ conf
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       {result ? (
-        <ResultCard result={result} onReset={handleReset} />
+        <ResultCard
+          result={result}
+          onReset={handleReset}
+          toolId={config.id}
+          fromFormat={config.fromFormat}
+          toFormat={config.toFormat}
+          category={config.category}
+        />
       ) : progress.status !== 'idle' && progress.status !== 'error' ? (
         <ProcessingState progress={progress} />
       ) : !selectedFile ? (
