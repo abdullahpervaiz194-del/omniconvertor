@@ -116,8 +116,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const isEmailAdmin = !!(
     currentUser?.email &&
-    (currentUser.email.toLowerCase() === ADMIN_EMAIL ||
-     currentUser.email.toLowerCase().includes('admin'))
+    currentUser.email.toLowerCase() === ADMIN_EMAIL
   );
 
   const isAdmin = !!currentUser && (isEmailAdmin || !!userProfile?.isAdmin);
