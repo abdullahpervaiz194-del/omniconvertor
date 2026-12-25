@@ -6,6 +6,9 @@ import {
   Search, 
   Image as ImageIcon, 
   FileText, 
+  FileImage,
+  FileSignature,
+  ShieldAlert,
   Video, 
   Camera,
   PenTool,
@@ -32,10 +35,13 @@ interface HomePageProps {
 const ICON_MAP: Record<string, React.ReactNode> = {
   Camera: <Camera className="w-5 h-5" />,
   Image: <ImageIcon className="w-5 h-5" />,
+  FileImage: <FileImage className="w-5 h-5" />,
+  ShieldAlert: <ShieldAlert className="w-5 h-5" />,
   PenTool: <PenTool className="w-5 h-5" />,
   Layers: <Layers className="w-5 h-5" />,
   FileText: <FileText className="w-5 h-5" />,
   FileType: <FileType className="w-5 h-5" />,
+  FileSignature: <FileSignature className="w-5 h-5" />,
   Table: <Table className="w-5 h-5" />,
   Images: <Images className="w-5 h-5" />,
   Music: <Music className="w-5 h-5" />,
@@ -50,10 +56,13 @@ const ENGINE_SUBTITLES: Record<string, string> = {
   'webp-to-png': 'Lossless recovery active',
   'png-to-svg': 'Vector trace engine v3',
   'svg-to-png': 'Rasterize up to 8000px',
+  'jpg-to-png': 'Lossless RGBA PNG encoder',
+  'watermark-id-photos': 'Offline anti-tamper Canvas2D',
   'word-to-pdf': 'Preserve font embedding',
   'pdf-to-word': 'Advanced OCR & Layout Reconstruction',
   'excel-to-pdf': 'Auto-pagination logic',
   'image-to-pdf': 'Multi-page merge engine',
+  'sign-pdf': 'Interactive pad + PDF-Lib embed',
   'audio-to-mp4': 'Static cover & spectrum gen',
   'video-to-mp3': '320kbps CBR export',
   'mov-to-mp4': 'H.264 Universal Stream',
@@ -113,7 +122,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <span className="text-xs font-semibold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono">
                 BENTO CONVERTER SUITE
               </span>
-              <span className="text-xs text-[#a1a1aa] font-mono">12 CLIENT-SIDE TOOLS</span>
+              <span className="text-xs text-[#a1a1aa] font-mono">{CONVERTERS.length} CLIENT-SIDE TOOLS</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-[#fafafa] tracking-tight">
               OmniConvertor — Free Private Online File Converter
@@ -177,12 +186,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-indigo-400" />
                 </h3>
                 <p className="text-xs text-[#a1a1aa] mt-1 leading-relaxed">
-                  HEIC, WebP, PNG to SVG Vectorizer, and SVG Rasterizer.
+                  HEIC, WebP, JPG to PNG, PNG to SVG Vectorizer, SVG Rasterizer, and ID Watermarking.
                 </p>
               </div>
 
               <div className="flex flex-wrap gap-1.5 pt-1">
-                {['HEIC', 'WebP', 'SVG', 'PNG', 'JPG'].map(tag => (
+                {['HEIC', 'WebP', 'SVG', 'PNG', 'JPG', 'Watermark'].map(tag => (
                   <span key={tag} className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#09090b] text-[#a1a1aa] border border-[#27272a]">
                     {tag}
                   </span>
@@ -230,12 +239,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-emerald-400" />
                 </h3>
                 <p className="text-xs text-[#a1a1aa] mt-1 leading-relaxed">
-                  PDF to Word, Word to PDF, Excel to PDF, and Multi-Image PDF Merge.
+                  PDF to Word, Word to PDF, Excel to PDF, Multi-Image PDF Merge, and Sign PDF Online.
                 </p>
               </div>
 
               <div className="flex flex-wrap gap-1.5 pt-1">
-                {['PDF', 'DOCX', 'XLSX', 'CSV', 'Multi-Page'].map(tag => (
+                {['PDF', 'DOCX', 'XLSX', 'Sign PDF', 'Multi-Page'].map(tag => (
                   <span key={tag} className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#09090b] text-[#a1a1aa] border border-[#27272a]">
                     {tag}
                   </span>
@@ -318,7 +327,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   : 'bg-[#18181b] border border-[#27272a] text-[#a1a1aa] hover:text-white'
               }`}
             >
-              All 12 Modules
+              All {CONVERTERS.length} Modules
             </button>
             {CATEGORIES.map((cat) => (
               <button

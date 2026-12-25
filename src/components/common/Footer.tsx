@@ -145,7 +145,7 @@ export const Footer: React.FC<FooterProps> = ({ navigate, onSelectCategory }) =>
               onClick={(e) => handleRouteClick(e, '/')}
               className="hover:text-[#fafafa] transition-colors cursor-pointer"
             >
-              All 12 Modules
+              All {CONVERTERS.length} Modules
             </a>
           </div>
         </div>

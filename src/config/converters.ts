@@ -103,6 +103,56 @@ export const CONVERTERS: ConverterConfig[] = [
     tips: ['Choose 2048px or 4096px for crisp presentation slides and print-ready assets.']
   },
 
+  // 4b. JPG to PNG
+  {
+    id: 'jpg-to-png',
+    route: '/jpg-to-png',
+    name: 'JPG to PNG',
+    shortDesc: 'Convert JPG, JPEG, and JFIF photos into lossless PNG images with optional scale and rotation.',
+    fullDesc: 'Decode standard JPG, JPEG, or JFIF photographs directly inside your browser and export genuine lossless PNG files with zero re-compression artifacts or server uploads.',
+    category: 'image',
+    fromFormat: 'JPG',
+    toFormat: 'PNG',
+    acceptedExtensions: ['.jpg', '.jpeg', '.jfif'],
+    acceptedMimeTypes: ['image/jpeg'],
+    maxFileSizeBytes: MAX_IMAGE_SIZE,
+    icon: 'FileImage',
+    badge: 'Lossless',
+    tagline: 'Export crisp lossless PNG images from any JPG photo in seconds',
+    howItWorks: [
+      'Upload any .jpg, .jpeg, or .jfif photo.',
+      'Optionally adjust output scale or 90° orientation rotation.',
+      'Browser Canvas2D renders a clean RGBA bitmap locally.',
+      'Download your genuine lossless .png image instantly.'
+    ],
+    tips: ['PNG preserves sharp edges and avoids further JPEG generational quality loss during editing.']
+  },
+
+  // 4c. Watermark ID & Photos
+  {
+    id: 'watermark-id-photos',
+    route: '/watermark-id-photos',
+    name: 'Watermark ID & Photos',
+    shortDesc: 'Stamp tiled or diagonal security watermarks onto ID cards and photos 100% offline.',
+    fullDesc: 'Protect sensitive ID cards, passports, KYC scans, and personal photos with customizable tiled or centered text watermarks rendered strictly on your local device.',
+    category: 'image',
+    fromFormat: 'Photo / ID',
+    toFormat: 'Watermarked PNG/JPG',
+    acceptedExtensions: ['.jpg', '.jpeg', '.png', '.webp'],
+    acceptedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+    maxFileSizeBytes: MAX_IMAGE_SIZE,
+    icon: 'ShieldAlert',
+    badge: '100% Offline',
+    tagline: 'Add anti-tamper security watermarks to ID documents without ever uploading them',
+    howItWorks: [
+      'Select your ID photo, passport scan, or image locally.',
+      'Customize watermark text, tiled vs. center layout, opacity, angle, and ink color with live preview.',
+      'HTML5 Canvas composites the security overlay strictly in local memory.',
+      'Export and download your protected PNG or JPG immediately.'
+    ],
+    tips: ['Use Tiled Grid layout at 30–40% opacity so sensitive ID copies cannot be cropped and reused.']
+  },
+
   // 5. PDF to Word (.docx)
   {
     id: 'pdf-to-word',
@@ -202,6 +252,31 @@ export const CONVERTERS: ConverterConfig[] = [
       'Compile all images into a unified, high-res PDF file.'
     ],
     tips: ['Auto-Fit page size preserves each image’s original aspect ratio perfectly without borders.']
+  },
+
+  // 8b. Sign PDF Online
+  {
+    id: 'sign-pdf',
+    route: '/sign-pdf',
+    name: 'Sign PDF Online',
+    shortDesc: 'Draw, type, or upload a signature and stamp it onto any PDF page locally.',
+    fullDesc: 'Add handwritten, typed, or uploaded PNG signatures to contracts, forms, and PDF documents directly in your browser using pdf-lib while keeping original PDF vectors intact.',
+    category: 'document',
+    fromFormat: 'PDF',
+    toFormat: 'Signed PDF',
+    acceptedExtensions: ['.pdf'],
+    acceptedMimeTypes: ['application/pdf'],
+    maxFileSizeBytes: MAX_DOC_SIZE,
+    icon: 'FileSignature',
+    badge: 'Interactive Pad',
+    tagline: 'E-sign contracts and PDF documents privately with zero cloud uploads',
+    howItWorks: [
+      'Upload any PDF document or contract.',
+      'Draw on the interactive signature pad, type a stylized signature, or upload a PNG signature.',
+      'Choose target page number, position preset, width, and optional signing date stamp.',
+      'Download your signed PDF with all original pages and text fully preserved.'
+    ],
+    tips: ['Multi-page contracts automatically default to the final page where signature lines usually appear.']
   },
 
   // 9. Audio to MP4

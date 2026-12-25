@@ -4,15 +4,18 @@ import { ConverterConfig } from '../types';
 import { CONVERTERS } from '../config/converters';
 import { getConverterFaqs } from '../utils/seo';
 
-// All 12 Converter components
+// Converter components
 import { HeicToJpgConverter } from '../components/converters/HeicToJpgConverter';
 import { WebpToPngConverter } from '../components/converters/WebpToPngConverter';
 import { PngToSvgConverter } from '../components/converters/PngToSvgConverter';
 import { SvgToPngConverter } from '../components/converters/SvgToPngConverter';
+import { JpgToPngConverter } from '../components/converters/JpgToPngConverter';
+import { WatermarkIdPhotosConverter } from '../components/converters/WatermarkIdPhotosConverter';
 import { PdfToWordConverter } from '../components/converters/PdfToWordConverter';
 import { WordToPdfConverter } from '../components/converters/WordToPdfConverter';
 import { ExcelToPdfConverter } from '../components/converters/ExcelToPdfConverter';
 import { ImageToPdfConverter } from '../components/converters/ImageToPdfConverter';
+import { SignPdfConverter } from '../components/converters/SignPdfConverter';
 import { AudioToMp4Converter } from '../components/converters/AudioToMp4Converter';
 import { VideoToMp3Converter } from '../components/converters/VideoToMp3Converter';
 import { MovToMp4Converter } from '../components/converters/MovToMp4Converter';
@@ -34,6 +37,10 @@ export const ConverterPage: React.FC<ConverterPageProps> = ({ config, navigate }
         return <PngToSvgConverter config={config} />;
       case 'svg-to-png':
         return <SvgToPngConverter config={config} />;
+      case 'jpg-to-png':
+        return <JpgToPngConverter config={config} />;
+      case 'watermark-id-photos':
+        return <WatermarkIdPhotosConverter config={config} />;
       case 'pdf-to-word':
         return <PdfToWordConverter config={config} />;
       case 'word-to-pdf':
@@ -42,6 +49,8 @@ export const ConverterPage: React.FC<ConverterPageProps> = ({ config, navigate }
         return <ExcelToPdfConverter config={config} />;
       case 'image-to-pdf':
         return <ImageToPdfConverter config={config} />;
+      case 'sign-pdf':
+        return <SignPdfConverter config={config} />;
       case 'audio-to-mp4':
         return <AudioToMp4Converter config={config} />;
       case 'video-to-mp3':

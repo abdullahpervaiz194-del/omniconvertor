@@ -602,9 +602,127 @@ export async function createSampleVideoBlob(
   });
 }
 
-// 7. Master Sample File Provider for all 12 tool IDs
+// 1c. Create a realistic Sample Mock ID Card PNG (ideal for Watermark ID & Photos)
+export async function createSampleIdCardBlob(): Promise<Blob> {
+  const width = 900;
+  const height = 560;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas not supported');
+
+  // Card background
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, '#f8fafc');
+  bg.addColorStop(1, '#e2e8f0');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  // Header stripe
+  ctx.fillStyle = '#1e3a8a';
+  ctx.fillRect(0, 0, width, 96);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText('OMNICONVERTOR SAMPLE IDENTITY CARD', 36, 58);
+
+  // Photo placeholder box
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(42, 136, 210, 260);
+  ctx.fillStyle = '#64748b';
+  ctx.beginPath();
+  ctx.arc(147, 228, 48, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(147, 360, 74, Math.PI, 0);
+  ctx.fill();
+
+  // Sample fields
+  const fields: [string, string][] = [
+    ['FULL NAME', 'ALEX MORGAN (DEMO)'],
+    ['DOCUMENT NO.', 'OC-2026-009482'],
+    ['DATE OF BIRTH', '1994-06-15'],
+    ['VALID UNTIL', '2032-12-31']
+  ];
+  let fy = 172;
+  for (const [label, val] of fields) {
+    ctx.fillStyle = '#64748b';
+    ctx.font = 'bold 14px monospace';
+    ctx.fillText(label, 290, fy);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText(val, 290, fy + 28);
+    fy += 72;
+  }
+
+  ctx.fillStyle = '#475569';
+  ctx.font = '14px monospace';
+  ctx.fillText('SAMPLE DOCUMENT FOR OFFLINE WATERMARK TESTING — NOT A REAL ID', 42, 518);
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('Failed to generate sample ID image'));
+    }, 'image/png');
+  });
+}
+
+// 3c. Create Sample Multi-Page Agreement PDF (ideal for Sign PDF Online)
+export function createSampleContractPdfBlob(): Blob {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, 210, 36, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(18);
+  doc.text('Service Agreement (Sample Document)', 20, 22);
+
+  doc.setTextColor(30, 41, 59);
+  doc.setFontSize(11);
+  doc.text(
+    doc.splitTextToSize(
+      'This sample agreement demonstrates 100% browser-based PDF signing via OmniConvertor. ' +
+        'All pages, vector text, and layout remain intact while your drawn, typed, or uploaded signature is embedded locally.',
+      170
+    ),
+    20,
+    54
+  );
+
+  doc.addPage();
+  doc.setFontSize(14);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Authorization & Execution', 20, 30);
+  doc.setFontSize(10.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    'By signing below, the authorized representative confirms approval of this sample document.',
+    20,
+    46
+  );
+
+  doc.setDrawColor(148, 163, 184);
+  doc.line(120, 255, 190, 255);
+  doc.setFontSize(9);
+  doc.text('Authorized Signature', 120, 261);
+
+  return doc.output('blob');
+}
+
+// 7. Master Sample File Provider for all tool IDs
 export async function getSampleFileForTool(toolId: string): Promise<File> {
   switch (toolId) {
+    case 'jpg-to-png': {
+      const blob = await createSampleImageBlob('OmniConvertor JPG Sample', 'image/jpeg');
+      return new File([blob], 'sample_photo.jpg', { type: 'image/jpeg' });
+    }
+    case 'watermark-id-photos': {
+      const blob = await createSampleIdCardBlob();
+      return new File([blob], 'sample_id_card.png', { type: 'image/png' });
+    }
+    case 'sign-pdf': {
+      const blob = createSampleContractPdfBlob();
+      return new File([blob], 'sample_contract.pdf', { type: 'application/pdf' });
+    }
     case 'heic-to-jpg': {
       // Sample JPEG wrapped with .heic extension; HeicToJpgConverter handles both native HEIC and browser-readable fallback cleanly
       const blob = await createSampleImageBlob('OmniConvertor HEIC Sample', 'image/jpeg');

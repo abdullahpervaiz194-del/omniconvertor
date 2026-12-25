@@ -92,7 +92,7 @@ function buildInitialSeoMarkup(route: string, activeConverter?: ConverterConfig)
   return `<main style="${shellStyle}"><div style="${containerStyle}">` +
     `<h1>${escapeHtml(SITE_NAME)} — Free Private Online File Converter</h1>` +
     `<p style="${mutedStyle}">${escapeHtml(SITE_NAME)} (Omni Convertor) lets you convert images, PDFs, Word docs, audio, and video locally in your browser with WebAssembly and zero server uploads.</p>` +
-    `<nav aria-label="File converters"><h2>All 12 Client-Side Converters</h2><ul>${converterLinks}</ul></nav>` +
+    `<nav aria-label="File converters"><h2>All ${CONVERTERS.length} Client-Side Converters</h2><ul>${converterLinks}</ul></nav>` +
     `<p><a style="${linkStyle}" href="/privacy">Privacy Architecture</a> · <a style="${linkStyle}" href="/pricing">Pro Plans &amp; Pricing</a></p>` +
     `</div></main>`;
 }
