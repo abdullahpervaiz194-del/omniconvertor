@@ -19,13 +19,15 @@ import {
   FileCheck2,
   HelpCircle,
   ExternalLink,
-  Eye
+  Eye,
+  RefreshCw
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { 
   uploadPaymentScreenshot, 
   submitPaymentRequest, 
-  subscribeToUserPaymentRequests 
+  subscribeToUserPaymentRequests,
+  fetchUserPaymentRequestsDirect
 } from '../services/firestoreService';
 import { PaymentRequest } from '../types/firestore';
 import { DISPLAY_PLANS, PAID_PLANS, formatShortDate } from '../config/plans';
@@ -66,6 +68,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ navigate }) => {
 
   // User's past payment requests
   const [userRequests, setUserRequests] = useState<PaymentRequest[]>([]);
+  const [isRefreshingRequests, setIsRefreshingRequests] = useState<boolean>(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
@@ -74,7 +77,18 @@ export const PricingPage: React.FC<PricingPageProps> = ({ navigate }) => {
 
   const selectedPlan = PAID_PLANS.find(p => p.id === selectedPlanId) || PAID_PLANS[1];
 
-  // Subscribe to user's payment requests in Firestore
+  const handleRefreshSubmissions = async () => {
+    if (!currentUser) return;
+    setIsRefreshingRequests(true);
+    try {
+      const latest = await fetchUserPaymentRequestsDirect(currentUser.uid);
+      setUserRequests(latest);
+    } finally {
+      setIsRefreshingRequests(false);
+    }
+  };
+
+  // Subscribe to user's payment requests in Firestore + immediate fresh read
   useEffect(() => {
     if (!currentUser) {
       setUserRequests([]);
@@ -84,6 +98,12 @@ export const PricingPage: React.FC<PricingPageProps> = ({ navigate }) => {
     const unsub = subscribeToUserPaymentRequests(currentUser.uid, (requests) => {
       setUserRequests(requests);
     });
+
+    fetchUserPaymentRequestsDirect(currentUser.uid)
+      .then((latest) => {
+        if (latest.length > 0) setUserRequests(latest);
+      })
+      .catch(() => {});
 
     return () => unsub();
   }, [currentUser]);
@@ -282,6 +302,21 @@ export const PricingPage: React.FC<PricingPageProps> = ({ navigate }) => {
             <span>
               Your Pro Monthly plan expired on {formatShortDate(proExpiresAt)}. Renew Pro Monthly ($9/mo) or switch to Pro Lifetime ($49 once) below.
             </span>
+          </div>
+        )}
+
+        {!isPro && userRequests[0]?.status === 'rejected' && (
+          <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/40 text-red-200 text-xs text-left space-y-1.5 font-mono max-w-2xl mx-auto">
+            <div className="flex items-center gap-2 text-red-300 font-bold">
+              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+              <span>Your latest payment request ({userRequests[0].planName}) was Rejected</span>
+            </div>
+            <p className="text-red-200/90 pl-6">
+              <strong>Admin Reason:</strong> {userRequests[0].rejectionReason || 'Payment could not be verified.'}
+            </p>
+            <p className="text-[11px] text-red-300/80 pl-6">
+              Please review the reason above and upload a corrected payment screenshot below.
+            </p>
           </div>
         )}
       </section>
@@ -765,38 +800,62 @@ export const PricingPage: React.FC<PricingPageProps> = ({ navigate }) => {
       {/* User's Payment Submissions History */}
       {currentUser && userRequests.length > 0 && (
         <section className="p-6 rounded-2xl bg-[#18181b] border border-[#27272a] space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-indigo-400" />
               <h3 className="text-sm font-bold text-white font-mono">
                 Your Payment Proof Submissions ({userRequests.length})
               </h3>
             </div>
-            <span className="text-[11px] text-[#71717a] font-mono">Real-time Firestore Sync</span>
+            <div className="flex items-center gap-2.5">
+              <span className="hidden sm:inline text-[11px] text-[#71717a] font-mono">Real-time Firestore Sync</span>
+              <button
+                type="button"
+                onClick={handleRefreshSubmissions}
+                disabled={isRefreshingRequests}
+                className="px-2.5 py-1 rounded bg-[#09090b] border border-[#27272a] hover:border-[#3f3f46] text-[#a1a1aa] hover:text-white text-[11px] font-mono flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3 h-3 text-indigo-400 ${isRefreshingRequests ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
+              </button>
+            </div>
           </div>
 
           <div className="divide-y divide-[#27272a]">
             {userRequests.map((req) => (
-              <div key={req.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
+              <div key={req.id} className="py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-xs">
+                <div className="space-y-1.5 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-white">{req.planName}</span>
                     <span className="text-[10px] font-mono text-[#71717a]">ID: {req.id}</span>
                   </div>
-                  <div className="flex items-center gap-3 text-[#a1a1aa] font-mono text-[11px]">
+                  <div className="flex flex-wrap items-center gap-3 text-[#a1a1aa] font-mono text-[11px]">
                     <span>Method: {req.paymentMethod?.replace('_', ' ').toUpperCase()}</span>
                     <span>Ref: {req.transactionId || 'N/A'}</span>
                     <span>{new Date(req.createdAt).toLocaleDateString()}</span>
                   </div>
-                  {req.rejectionReason && (
-                    <p className="text-[11px] text-red-400 font-mono">
-                      Reason: {req.rejectionReason}
-                    </p>
+                  {req.status === 'approved' && (
+                    <div className="mt-2 p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300 text-[11px] font-mono flex items-center gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>Approved — your Pro plan has been activated on your account.</span>
+                    </div>
+                  )}
+                  {req.status === 'rejected' && (
+                    <div className="mt-2 p-3 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200 text-[11px] font-mono space-y-1">
+                      <div className="flex items-center gap-1.5 text-red-300 font-bold">
+                        <AlertCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                        <span>Rejection Reason from Admin:</span>
+                      </div>
+                      <p className="text-red-100 leading-relaxed pl-5">
+                        {req.rejectionReason || 'Payment could not be verified.'}
+                      </p>
+                    </div>
                   )}
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 shrink-0">
                   <button
+                    type="button"
                     onClick={() => setLightboxUrl(req.screenshotUrl)}
                     className="px-2.5 py-1 rounded bg-[#09090b] border border-[#27272a] hover:border-[#3f3f46] text-white text-[11px] font-mono flex items-center gap-1.5 cursor-pointer"
                   >
@@ -811,7 +870,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ navigate }) => {
                       ? 'bg-red-500/20 text-red-300 border-red-500/30'
                       : 'bg-amber-500/20 text-amber-300 border-amber-500/30 animate-pulse'
                   }`}>
-                    {req.status === 'approved' ? '✓ Approved (Pro Active)' : req.status === 'rejected' ? '✕ Rejected' : '● Pending Review'}
+                    {req.status === 'approved' ? '✓ Approved' : req.status === 'rejected' ? '✕ Rejected' : '● Pending Review'}
                   </span>
                 </div>
               </div>

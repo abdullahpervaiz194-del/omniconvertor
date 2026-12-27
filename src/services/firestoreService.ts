@@ -73,13 +73,39 @@ function getLocalPaymentRequests(): PaymentRequest[] {
   return [];
 }
 
-function saveLocalPaymentRequests(requests: PaymentRequest[]) {
+function saveLocalPaymentRequests(requests: PaymentRequest[], silent: boolean = false) {
   try {
     localStorage.setItem(LOCAL_REQUESTS_KEY, JSON.stringify(requests));
-    window.dispatchEvent(new CustomEvent('omni_payments_updated', { detail: requests }));
+    if (!silent) {
+      window.dispatchEvent(new CustomEvent('omni_payments_updated', { detail: requests }));
+    }
   } catch (e) {
     console.warn(e);
   }
+}
+
+function mergePaymentRequests(
+  localItems: PaymentRequest[],
+  cloudItems: PaymentRequest[]
+): PaymentRequest[] {
+  const mergedMap = new Map<string, PaymentRequest>();
+  for (const item of localItems) {
+    mergedMap.set(item.id, item);
+  }
+  for (const cloud of cloudItems) {
+    const existing = mergedMap.get(cloud.id);
+    if (!existing) {
+      mergedMap.set(cloud.id, cloud);
+      continue;
+    }
+    // Prefer cloud record unless local record has a strictly newer updatedAt timestamp
+    const cloudTime = new Date(cloud.updatedAt || cloud.createdAt || 0).getTime();
+    const localTime = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
+    mergedMap.set(cloud.id, cloudTime >= localTime ? cloud : existing);
+  }
+  return Array.from(mergedMap.values()).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
 }
 
 // 1. User Profile Management
@@ -656,15 +682,9 @@ export async function fetchPaymentRequestsDirect(): Promise<PaymentRequest[]> {
     });
 
     const localAll = getLocalPaymentRequests();
-    const mergedMap = new Map<string, PaymentRequest>();
-    localAll.forEach(item => mergedMap.set(item.id, item));
-    items.forEach(item => mergedMap.set(item.id, item));
+    const combined = mergePaymentRequests(localAll, items);
 
-    const combined = Array.from(mergedMap.values()).sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-
-    saveLocalPaymentRequests(combined);
+    saveLocalPaymentRequests(combined, true);
     return combined;
   } catch (error) {
     console.warn('[Firestore] fetchPaymentRequestsDirect warning:', error);
@@ -673,20 +693,51 @@ export async function fetchPaymentRequestsDirect(): Promise<PaymentRequest[]> {
 }
 
 /**
+ * Direct one-off fetch for a single user's payment requests from Cloud Firestore (no composite index needed).
+ */
+export async function fetchUserPaymentRequestsDirect(userId: string): Promise<PaymentRequest[]> {
+  const localUser = getLocalPaymentRequests().filter((r) => r.userId === userId);
+  if (!db) {
+    return localUser;
+  }
+  try {
+    const q = query(
+      collection(db, 'paymentRequests'),
+      where('userId', '==', userId)
+    );
+    const snapshot = await getDocs(q);
+    const cloudItems: PaymentRequest[] = [];
+    snapshot.forEach((docSnap) => {
+      cloudItems.push(docSnap.data() as PaymentRequest);
+    });
+
+    const combined = mergePaymentRequests(localUser, cloudItems);
+    // Sync merged user records back into local cache silently
+    const otherUsers = getLocalPaymentRequests().filter((r) => r.userId !== userId);
+    saveLocalPaymentRequests([...combined, ...otherUsers], true);
+    return combined;
+  } catch (error) {
+    console.warn('[Firestore] fetchUserPaymentRequestsDirect warning:', error);
+    return localUser;
+  }
+}
+
+/**
  * Subscribes to payment requests for a single user in real-time from Cloud Firestore.
+ * Uses a single-field where() query (sorted client-side) so no manual composite index is required.
  */
 export function subscribeToUserPaymentRequests(
   userId: string,
   onUpdate: (items: PaymentRequest[]) => void,
   onError?: (error: Error) => void
 ): Unsubscribe {
-  const path = 'paymentRequests';
-
   // Instant local load
   const loadUserRequests = () => {
     const all = getLocalPaymentRequests();
-    const userFiltered = all.filter((r) => r.userId === userId);
-    if (userFiltered.length > 0) onUpdate(userFiltered);
+    const userFiltered = all
+      .filter((r) => r.userId === userId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    onUpdate(userFiltered);
   };
   loadUserRequests();
 
@@ -699,10 +750,11 @@ export function subscribeToUserPaymentRequests(
     };
   }
 
+  // IMPORTANT: Do NOT add orderBy('createdAt') alongside where('userId') without a Firestore composite index.
+  // Sorting in JS guarantees real-time snapshot updates work on every Firebase project out of the box.
   const q = query(
     collection(db, 'paymentRequests'),
-    where('userId', '==', userId),
-    orderBy('createdAt', 'desc')
+    where('userId', '==', userId)
   );
 
   const firestoreUnsub = onSnapshot(
@@ -713,15 +765,12 @@ export function subscribeToUserPaymentRequests(
         items.push(docSnap.data() as PaymentRequest);
       });
 
-      // Merge cloud items with any local items
-      const localAll = getLocalPaymentRequests().filter((r) => r.userId === userId);
-      const mergedMap = new Map<string, PaymentRequest>();
-      localAll.forEach(item => mergedMap.set(item.id, item));
-      items.forEach(item => mergedMap.set(item.id, item));
-      const combined = Array.from(mergedMap.values()).sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
+      const localAll = getLocalPaymentRequests();
+      const localUser = localAll.filter((r) => r.userId === userId);
+      const otherUsers = localAll.filter((r) => r.userId !== userId);
+      const combined = mergePaymentRequests(localUser, items);
 
+      saveLocalPaymentRequests([...combined, ...otherUsers], true);
       onUpdate(combined);
     },
     (error) => {
@@ -777,15 +826,10 @@ export function subscribeToAllPaymentRequests(
 
       // Merge Cloud Firestore records with any LocalStorage records
       const localAll = getLocalPaymentRequests();
-      const mergedMap = new Map<string, PaymentRequest>();
-      localAll.forEach(item => mergedMap.set(item.id, item));
-      items.forEach(item => mergedMap.set(item.id, item));
-      const combined = Array.from(mergedMap.values()).sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
+      const combined = mergePaymentRequests(localAll, items);
 
       onUpdate(combined);
-      saveLocalPaymentRequests(combined);
+      saveLocalPaymentRequests(combined, true);
     },
     (error) => {
       console.warn('[Firestore] admin payment requests listener fallback:', error?.message);
@@ -814,18 +858,27 @@ export async function approvePaymentRequest(
   const resolvedTier = inferTierFromPlan(planId, planName);
   const expiresAt = computeExpiryIso(resolvedTier);
 
-  // 1. Update LocalStorage immediately
-  try {
-    const all = getLocalPaymentRequests();
-    const target = all.find((r) => r.id === requestId);
-    if (target) {
-      target.status = 'approved';
-      target.approvedBy = adminIdentifier;
-      target.updatedAt = now;
-      saveLocalPaymentRequests(all);
+  // 1. Update Cloud Firestore FIRST if online so we catch rule/auth failures instead of faking success
+  if (db && auth.currentUser) {
+    try {
+      const reqRef = doc(db, 'paymentRequests', requestId);
+      await updateDoc(reqRef, {
+        status: 'approved',
+        rejectionReason: '',
+        approvedBy: adminIdentifier,
+        updatedAt: now,
+      });
+    } catch (error: any) {
+      if (error?.code === 'permission-denied') {
+        throw new Error(
+          'Firestore denied updating this payment request (permission-denied). Make sure you signed in with the verified admin account and published firestore.rules.'
+        );
+      }
+      console.warn('[Firestore] approvePaymentRequest cloud update warning:', error);
     }
-  } catch (e) {}
+  }
 
+  // 2. Activate Pro tier + expiry on target user profile
   await updateUserProStatus(
     targetUserId,
     true,
@@ -835,55 +888,61 @@ export async function approvePaymentRequest(
     true
   );
 
-  // 2. Update Cloud Firestore
-  if (!db) return;
+  // 3. Update LocalStorage cache immediately
   try {
-    const reqRef = doc(db, 'paymentRequests', requestId);
-    await updateDoc(reqRef, {
-      status: 'approved',
-      approvedBy: adminIdentifier,
-      updatedAt: now,
-    });
-  } catch (error) {
-    console.warn('[Firestore] approvePaymentRequest cloud update warning:', error);
-  }
+    const all = getLocalPaymentRequests();
+    const target = all.find((r) => r.id === requestId);
+    if (target) {
+      target.status = 'approved';
+      target.rejectionReason = '';
+      target.approvedBy = adminIdentifier;
+      target.updatedAt = now;
+      saveLocalPaymentRequests(all);
+    }
+  } catch (e) {}
 }
 
 /**
- * Rejects a payment screenshot request with a reason.
+ * Rejects a payment screenshot request with a reason shown directly to the submitting user.
  */
 export async function rejectPaymentRequest(
   requestId: string,
   rejectionReason: string,
   adminIdentifier: string = 'admin'
 ): Promise<void> {
-  const reqPath = `paymentRequests/${requestId}`;
   const now = new Date().toISOString();
+  const cleanReason = rejectionReason.trim() || 'Payment could not be verified.';
 
-  // 1. Update LocalStorage immediately
+  // 1. Update Cloud Firestore FIRST if online
+  if (db && auth.currentUser) {
+    try {
+      const reqRef = doc(db, 'paymentRequests', requestId);
+      await updateDoc(reqRef, {
+        status: 'rejected',
+        rejectionReason: cleanReason,
+        approvedBy: adminIdentifier,
+        updatedAt: now,
+      });
+    } catch (error: any) {
+      if (error?.code === 'permission-denied') {
+        throw new Error(
+          'Firestore denied rejecting this payment request (permission-denied). Make sure you signed in with the verified admin account and published firestore.rules.'
+        );
+      }
+      console.warn('[Firestore] rejectPaymentRequest cloud update warning:', error);
+    }
+  }
+
+  // 2. Update LocalStorage cache immediately
   try {
     const all = getLocalPaymentRequests();
     const target = all.find((r) => r.id === requestId);
     if (target) {
       target.status = 'rejected';
-      target.rejectionReason = rejectionReason || 'Payment could not be verified.';
+      target.rejectionReason = cleanReason;
       target.approvedBy = adminIdentifier;
       target.updatedAt = now;
       saveLocalPaymentRequests(all);
     }
   } catch (e) {}
-
-  // 2. Update Cloud Firestore
-  if (!db) return;
-  try {
-    const reqRef = doc(db, 'paymentRequests', requestId);
-    await updateDoc(reqRef, {
-      status: 'rejected',
-      rejectionReason: rejectionReason || 'Payment could not be verified.',
-      approvedBy: adminIdentifier,
-      updatedAt: now,
-    });
-  } catch (error) {
-    console.warn('[Firestore] rejectPaymentRequest cloud update warning:', error);
-  }
 }

@@ -54,7 +54,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
   
   // Rejection modal
   const [rejectingRequest, setRejectingRequest] = useState<PaymentRequest | null>(null);
-  const [rejectionReason, setRejectionReason] = useState<string>('Transaction ID could not be verified in banking records.');
+  const [rejectionReason, setRejectionReason] = useState<string>('');
 
   // Screenshot Lightbox
   const [lightboxImage, setLightboxImage] = useState<{ url: string; title: string } | null>(null);
@@ -119,6 +119,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
         req.planId
       );
 
+      const nowIso = new Date().toISOString();
+      setRequests((prev) =>
+        prev.map((item) =>
+          item.id === req.id
+            ? {
+                ...item,
+                status: 'approved',
+                rejectionReason: '',
+                approvedBy: currentUser?.email || currentUser?.uid || 'Admin-Reviewer',
+                updatedAt: nowIso
+              }
+            : item
+        )
+      );
+
       confetti({
         particleCount: 80,
         spread: 80,
@@ -143,19 +158,44 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
 
   const handleRejectConfirm = async () => {
     if (!rejectingRequest) return;
+    const trimmedReason = rejectionReason.trim();
+    if (!trimmedReason) {
+      setFeedbackMsg({
+        text: 'Please write or select a rejection reason so the user knows why it was rejected.',
+        type: 'error'
+      });
+      return;
+    }
     setProcessingId(rejectingRequest.id);
     try {
+      const reviewer = currentUser?.email || currentUser?.uid || 'Admin-Reviewer';
       await rejectPaymentRequest(
         rejectingRequest.id,
-        rejectionReason,
-        currentUser?.email || currentUser?.uid || 'Admin-Reviewer'
+        trimmedReason,
+        reviewer
+      );
+
+      const nowIso = new Date().toISOString();
+      setRequests((prev) =>
+        prev.map((item) =>
+          item.id === rejectingRequest.id
+            ? {
+                ...item,
+                status: 'rejected',
+                rejectionReason: trimmedReason,
+                approvedBy: reviewer,
+                updatedAt: nowIso
+              }
+            : item
+        )
       );
 
       setFeedbackMsg({
-        text: `Payment request ${rejectingRequest.id} marked as rejected.`,
+        text: `Payment request ${rejectingRequest.id} rejected — reason sent to ${rejectingRequest.userEmail}.`,
         type: 'success'
       });
       setRejectingRequest(null);
+      setRejectionReason('');
       setTimeout(() => setFeedbackMsg(null), 5000);
     } catch (err: any) {
       console.error('[Admin] Rejection failed:', err);
@@ -536,7 +576,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
 
                         <button
                           disabled={isProcessing}
-                          onClick={() => setRejectingRequest(req)}
+                          onClick={() => {
+                            setRejectionReason('');
+                            setRejectingRequest(req);
+                          }}
                           className="px-3 py-2 rounded-lg bg-red-950/40 hover:bg-red-900/60 border border-red-800/60 text-red-300 hover:text-red-200 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -580,53 +623,69 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
             </div>
 
             <p className="text-xs text-[#a1a1aa] leading-relaxed">
-              Specify the reason why this payment submission for <strong className="text-white">{rejectingRequest.userEmail}</strong> is being rejected:
+              Write the reason why this payment submission for <strong className="text-white">{rejectingRequest.userEmail}</strong> is being rejected. This message will be displayed directly to the user on their Pricing page.
             </p>
 
-            <div className="space-y-2">
-              {[
-                'Transaction ID could not be verified in banking records.',
-                'Screenshot receipt is unclear or cropped.',
-                'Transferred amount does not match the chosen plan tier.',
-                'Duplicate transaction reference submitted.'
-              ].map((reason, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setRejectionReason(reason)}
-                  className={`w-full text-left p-2 rounded-lg text-xs font-mono border transition-colors cursor-pointer ${
-                    rejectionReason === reason
-                      ? 'bg-red-950/40 border-red-500/60 text-red-200'
-                      : 'bg-[#09090b] border-[#27272a] text-[#a1a1aa] hover:border-[#3f3f46]'
-                  }`}
-                >
-                  {reason}
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-mono font-bold text-red-300 uppercase tracking-wider block">
+                Rejection Reason (shown to user) *
+              </label>
+              <textarea
+                autoFocus
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                rows={3}
+                className="w-full bg-[#09090b] border border-[#3f3f46] focus:border-red-500 rounded-lg p-3 text-xs text-white placeholder-[#71717a] font-mono focus:outline-none"
+                placeholder="Type your reason here (e.g. Wrong transfer amount, blurry receipt, transaction not received)..."
+              />
             </div>
 
-            <textarea
-              value={rejectionReason}
-              onChange={(e) => setRejectionReason(e.target.value)}
-              rows={2}
-              className="w-full bg-[#09090b] border border-[#27272a] focus:border-red-500 rounded-lg p-2.5 text-xs text-white placeholder-[#71717a] font-mono focus:outline-none"
-              placeholder="Or write custom reason..."
-            />
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-mono text-[#71717a] uppercase tracking-wider block">
+                Or pick a quick preset:
+              </span>
+              <div className="space-y-1.5">
+                {[
+                  'Transaction ID could not be verified in banking records.',
+                  'Screenshot receipt is unclear or cropped — please upload a full clear receipt.',
+                  'Transferred amount does not match the selected plan price.',
+                  'Duplicate transaction reference submitted.'
+                ].map((reason, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setRejectionReason(reason)}
+                    className={`w-full text-left p-2 rounded-lg text-xs font-mono border transition-colors cursor-pointer ${
+                      rejectionReason === reason
+                        ? 'bg-red-950/40 border-red-500/60 text-red-200'
+                        : 'bg-[#09090b] border-[#27272a] text-[#a1a1aa] hover:border-[#3f3f46]'
+                    }`}
+                  >
+                    {reason}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => setRejectingRequest(null)}
-                className="px-3 py-2 rounded-lg text-xs font-mono text-[#a1a1aa] hover:text-white bg-[#09090b] border border-[#27272a]"
+                onClick={() => {
+                  setRejectingRequest(null);
+                  setRejectionReason('');
+                }}
+                className="px-3 py-2 rounded-lg text-xs font-mono text-[#a1a1aa] hover:text-white bg-[#09090b] border border-[#27272a] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                disabled={!rejectionReason.trim() || processingId === rejectingRequest.id}
                 onClick={handleRejectConfirm}
-                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-mono font-bold shadow-lg shadow-red-600/30 cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-mono font-bold shadow-lg shadow-red-600/30 cursor-pointer flex items-center gap-1.5"
               >
-                Confirm Rejection
+                {processingId === rejectingRequest.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Confirm Rejection</span>
               </button>
             </div>
           </div>
