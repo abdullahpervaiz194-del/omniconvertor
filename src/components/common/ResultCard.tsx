@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   Download, 
   CheckCircle2, 
@@ -35,11 +35,20 @@ export const ResultCard: React.FC<ResultCardProps> = ({
   toFormat = 'file',
   category = 'file'
 }) => {
-  const { currentUser, recordConversion, setAuthModalOpen } = useAuth();
+  const {
+    currentUser,
+    planLimits,
+    conversionsRemaining,
+    conversionsLimit,
+    recordConversion,
+    setAuthModalOpen,
+    setProModalOpen
+  } = useAuth();
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [svgCode, setSvgCode] = useState<string>('');
   const [showSvgCode, setShowSvgCode] = useState<boolean>(false);
   const [syncedToFirestore, setSyncedToFirestore] = useState<boolean>(false);
+  const recordedResultRef = useRef<ConversionResult | null>(null);
 
   useEffect(() => {
     // Trigger confetti celebration
@@ -56,8 +65,9 @@ export const ResultCard: React.FC<ResultCardProps> = ({
     const url = URL.createObjectURL(result.blob);
     setPreviewUrl(url);
 
-    // Auto-record conversion to Firestore if logged in
-    if (currentUser) {
+    // Record conversion exactly once per completed result (tracks quota + Pro cloud history)
+    if (recordedResultRef.current !== result) {
+      recordedResultRef.current = result;
       recordConversion({
         fileName: result.fileName,
         originalName: result.originalName || result.fileName,
@@ -69,7 +79,9 @@ export const ResultCard: React.FC<ResultCardProps> = ({
         category,
         status: 'completed',
       }).then(() => {
-        setSyncedToFirestore(true);
+        if (currentUser && planLimits.cloudHistorySync) {
+          setSyncedToFirestore(true);
+        }
       }).catch((err) => {
         console.warn('History recording error:', err);
       });
@@ -83,7 +95,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({
     return () => {
       URL.revokeObjectURL(url);
     };
-  }, [result, currentUser]);
+  }, [result]);
 
   const handleDownload = () => {
     downloadBlob(result.blob, result.fileName);
@@ -117,11 +129,22 @@ export const ResultCard: React.FC<ResultCardProps> = ({
                 Process Complete
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               </h3>
-              {currentUser ? (
+              {currentUser && planLimits.cloudHistorySync ? (
                 <span className="text-[10px] font-mono px-2 py-0.2 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                  {syncedToFirestore ? 'Saved in Firestore' : 'Syncing to Firestore...'}
+                  {syncedToFirestore ? 'Saved in Cloud History' : 'Syncing Cloud History...'}
                 </span>
+              ) : currentUser ? (
+                <button
+                  type="button"
+                  onClick={() => setProModalOpen(true)}
+                  className="text-[10px] font-mono px-2 py-0.2 rounded bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <SparklesIcon className="w-2.5 h-2.5" />
+                  {conversionsLimit !== null
+                    ? `${conversionsRemaining}/${conversionsLimit} Free Left • Unlock Cloud History`
+                    : 'Unlock Cloud History'}
+                </button>
               ) : (
                 <button
                   type="button"
@@ -129,7 +152,9 @@ export const ResultCard: React.FC<ResultCardProps> = ({
                   className="text-[10px] font-mono px-2 py-0.2 rounded bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 border border-indigo-500/30 flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <SparklesIcon className="w-2.5 h-2.5" />
-                  Sign In to Sync History
+                  {conversionsLimit !== null
+                    ? `${conversionsRemaining}/${conversionsLimit} Free Left • Sign In`
+                    : 'Sign In'}
                 </button>
               )}
             </div>

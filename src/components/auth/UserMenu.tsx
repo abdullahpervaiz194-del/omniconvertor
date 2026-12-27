@@ -19,6 +19,11 @@ export const UserMenu: React.FC = () => {
     userProfile, 
     history, 
     isPro, 
+    effectiveTier,
+    planLimits,
+    proDaysLeft,
+    conversionsUsed,
+    conversionsLimit,
     isAdmin,
     logout, 
     openAuthModal,
@@ -121,7 +126,7 @@ export const UserMenu: React.FC = () => {
               <span className="text-xs font-bold text-white truncate">{displayName}</span>
               {isPro ? (
                 <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  PRO MEMBER
+                  {planLimits.shortLabel}
                 </span>
               ) : (
                 <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#09090b] text-[#a1a1aa] border border-[#27272a]">
@@ -130,6 +135,11 @@ export const UserMenu: React.FC = () => {
               )}
             </div>
             <p className="text-[11px] text-[#71717a] font-mono truncate">{currentUser.email}</p>
+            <p className="text-[10px] text-indigo-300 font-mono">
+              {conversionsLimit === null
+                ? '∞ Unlimited conversions'
+                : `${conversionsUsed} / ${conversionsLimit} conversions used${effectiveTier === 'pro_monthly' && proDaysLeft ? ` • ${proDaysLeft}d left` : ''}`}
+            </p>
           </div>
 
           {/* Menu Items */}

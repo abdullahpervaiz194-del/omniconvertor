@@ -6,9 +6,11 @@ import { PrivacyBadge } from '../common/PrivacyBadge';
 import { ConverterConfig, ConversionResult, ProcessingProgress } from '../../types';
 import { replaceExtension, formatBytes } from '../../utils/fileUtils';
 import { transcodeMovToMp4 } from '../../utils/mediaRecorderHelper';
-import { Video, CheckCircle2, Sliders, Info } from 'lucide-react';
+import { Video, CheckCircle2, Sliders, Info, Lock } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 export const MovToMp4Converter: React.FC<{ config: ConverterConfig }> = ({ config }) => {
+  const { planLimits, setProModalOpen } = useAuth();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [resolution, setResolution] = useState<'1080' | '720' | '480'>('720');
   const [progress, setProgress] = useState<ProcessingProgress>({
@@ -35,11 +37,12 @@ export const MovToMp4Converter: React.FC<{ config: ConverterConfig }> = ({ confi
     });
     setError(null);
 
+    const effectiveRes = resolution === '1080' && !planLimits.allow1080pVideo ? '720' : resolution;
     const dims = {
       '1080': { w: 1920, h: 1080 },
       '720': { w: 1280, h: 720 },
       '480': { w: 854, h: 480 }
-    }[resolution];
+    }[effectiveRes];
 
     try {
       const mp4Blob = await transcodeMovToMp4(
@@ -84,7 +87,14 @@ export const MovToMp4Converter: React.FC<{ config: ConverterConfig }> = ({ confi
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       {result ? (
-        <ResultCard result={result} onReset={handleReset} />
+        <ResultCard
+          result={result}
+          onReset={handleReset}
+          toolId={config.id}
+          fromFormat={config.fromFormat}
+          toFormat={config.toFormat}
+          category={config.category}
+        />
       ) : progress.status !== 'idle' && progress.status !== 'error' ? (
         <ProcessingState progress={progress} />
       ) : !selectedFile ? (
@@ -137,14 +147,25 @@ export const MovToMp4Converter: React.FC<{ config: ConverterConfig }> = ({ confi
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
-                  onClick={() => setResolution('1080')}
-                  className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-all ${
-                    resolution === '1080'
+                  onClick={() => {
+                    if (!planLimits.allow1080pVideo) {
+                      setError('1080p Full HD transcoding requires Pro Monthly or Pro Lifetime Access.');
+                      setProModalOpen(true);
+                      return;
+                    }
+                    setError(null);
+                    setResolution('1080');
+                  }}
+                  className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    !planLimits.allow1080pVideo
+                      ? 'bg-slate-900/70 border-slate-700/70 text-slate-500 hover:border-amber-500/50 hover:text-amber-300'
+                      : resolution === '1080'
                       ? 'bg-amber-600 border-amber-500 text-white shadow-md'
                       : 'bg-slate-800 border-slate-700 text-slate-300'
                   }`}
                 >
-                  1080p Full HD
+                  {!planLimits.allow1080pVideo && <Lock className="w-3.5 h-3.5 text-amber-400" />}
+                  <span>1080p Full HD{!planLimits.allow1080pVideo ? ' (Pro)' : ''}</span>
                 </button>
                 <button
                   type="button"

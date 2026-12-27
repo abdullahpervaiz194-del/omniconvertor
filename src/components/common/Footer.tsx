@@ -64,9 +64,9 @@ export const Footer: React.FC<FooterProps> = ({ navigate, onSelectCategory }) =>
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h4 className="text-xs font-semibold text-white font-mono uppercase">No Limits & No Paywalls</h4>
+              <h4 className="text-xs font-semibold text-white font-mono uppercase">Free Tier + Flexible Pro</h4>
               <p className="text-[11px] text-[#a1a1aa] mt-1">
-                No paywalls, no watermarks, no daily quotas, and no subscription traps. Pure client-side file utility.
+                Start free with 10 local conversions, or upgrade to Pro Monthly (50 files) or Pro Lifetime (unlimited + 4K).
               </p>
             </div>
           </div>

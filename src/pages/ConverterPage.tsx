@@ -3,6 +3,8 @@ import { ArrowLeft, CheckCircle, Lightbulb, HelpCircle, ShieldCheck, Loader2 } f
 import { ConverterConfig } from '../types';
 import { CONVERTERS } from '../config/converters';
 import { getConverterFaqs } from '../utils/seo';
+import { useAuth } from '../context/AuthContext';
+import { formatBytes } from '../utils/fileUtils';
 
 // Lazy-loaded converter modules (each downloads only its own engine & libraries on demand)
 const HeicToJpgConverter = lazy(() => import('../components/converters/HeicToJpgConverter').then(m => ({ default: m.HeicToJpgConverter })));
@@ -34,6 +36,9 @@ interface ConverterPageProps {
 }
 
 export const ConverterPage: React.FC<ConverterPageProps> = ({ config, navigate }) => {
+  const { getMaxFileSize, planLimits } = useAuth();
+  const effectiveMaxSize = getMaxFileSize(config.category);
+
   const renderConverterComponent = () => {
     switch (config.id) {
       case 'heic-to-jpg':
@@ -165,7 +170,9 @@ export const ConverterPage: React.FC<ConverterPageProps> = ({ config, navigate }
 
           <div className="pt-2 text-[11px] text-[#71717a] font-mono flex items-center gap-2 border-t border-[#27272a]">
             <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Max stream size: {(config.maxFileSizeBytes / (1024 * 1024)).toFixed(0)} MB</span>
+            <span>
+              {planLimits.shortLabel} max file: {formatBytes(effectiveMaxSize, 0)}
+            </span>
           </div>
         </div>
       </div>

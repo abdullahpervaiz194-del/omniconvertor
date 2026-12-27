@@ -26,6 +26,11 @@ import {
   OperationType,
   FirestoreErrorInfo,
 } from '../types/firestore';
+import {
+  PlanTier,
+  computeExpiryIso,
+  inferTierFromPlan,
+} from '../config/plans';
 
 export function handleFirestoreError(
   error: unknown,
@@ -124,7 +129,10 @@ export async function syncUserProfile(
     photoURL: photoURL || '',
     isPro: false,
     proPlan: 'Free Tier',
+    proTier: 'free',
+    proExpiresAt: null,
     totalConversions: 0,
+    cycleConversions: 0,
     createdAt: now,
     updatedAt: now,
   };
@@ -136,7 +144,10 @@ export async function syncUserProfile(
       const existing = JSON.parse(existingRaw) as UserProfile;
       profileData.isPro = existing.isPro ?? false;
       profileData.proPlan = existing.proPlan ?? 'Free Tier';
+      profileData.proTier = existing.proTier ?? (existing.isPro ? inferTierFromPlan(undefined, existing.proPlan) : 'free');
+      profileData.proExpiresAt = existing.proExpiresAt ?? null;
       profileData.totalConversions = existing.totalConversions ?? 0;
+      profileData.cycleConversions = existing.cycleConversions ?? 0;
       profileData.createdAt = existing.createdAt ?? now;
     }
     localStorage.setItem(LOCAL_PROFILE_PREFIX + uid, JSON.stringify(profileData));
@@ -189,10 +200,20 @@ export async function syncUserProfile(
 export async function updateUserProStatus(
   uid: string,
   isPro: boolean,
-  proPlan: string = isPro ? 'Pro Unlimited' : 'Free Tier'
+  proPlan: string = isPro ? 'Pro Lifetime Access' : 'Free Tier',
+  proTier?: PlanTier,
+  proExpiresAt?: string | null,
+  resetCycleCount: boolean = false
 ): Promise<void> {
-  const path = `users/${uid}`;
   const now = new Date().toISOString();
+  const resolvedTier: PlanTier = !isPro
+    ? 'free'
+    : proTier || inferTierFromPlan(undefined, proPlan);
+  const resolvedExpiry: string | null = !isPro
+    ? null
+    : proExpiresAt !== undefined
+    ? proExpiresAt
+    : computeExpiryIso(resolvedTier);
 
   // Update local storage immediately
   try {
@@ -201,6 +222,9 @@ export async function updateUserProStatus(
       const parsed = JSON.parse(raw);
       parsed.isPro = isPro;
       parsed.proPlan = proPlan;
+      parsed.proTier = resolvedTier;
+      parsed.proExpiresAt = resolvedExpiry;
+      if (resetCycleCount) parsed.cycleConversions = 0;
       parsed.updatedAt = now;
       localStorage.setItem(LOCAL_PROFILE_PREFIX + uid, JSON.stringify(parsed));
     }
@@ -210,6 +234,9 @@ export async function updateUserProStatus(
       if (demo.uid === uid) {
         demo.isPro = isPro;
         demo.proPlan = proPlan;
+        demo.proTier = resolvedTier;
+        demo.proExpiresAt = resolvedExpiry;
+        if (resetCycleCount) demo.cycleConversions = 0;
         localStorage.setItem('omni_demo_user', JSON.stringify(demo));
       }
     }
@@ -222,25 +249,61 @@ export async function updateUserProStatus(
   try {
     const userRef = doc(db, 'users', uid);
     const existingDoc = await getDoc(userRef);
+    const patch: Record<string, unknown> = {
+      isPro,
+      proPlan,
+      proTier: resolvedTier,
+      proExpiresAt: resolvedExpiry,
+      updatedAt: now,
+    };
+    if (resetCycleCount) {
+      patch.cycleConversions = 0;
+    }
     if (existingDoc.exists()) {
-      await updateDoc(userRef, {
-        isPro,
-        proPlan,
-        updatedAt: now,
-      });
+      await updateDoc(userRef, patch);
     } else {
       await setDoc(userRef, {
         uid,
         email: '',
-        isPro,
-        proPlan,
+        ...patch,
         totalConversions: 0,
+        cycleConversions: 0,
         createdAt: now,
-        updatedAt: now,
       });
     }
   } catch (error) {
     console.warn('[Firestore] updateUserProStatus cloud write warning:', error);
+  }
+}
+
+/**
+ * Increments a user's conversion counters (totalConversions + cycleConversions) without writing cloud history.
+ * Used for Free Tier accounts to enforce the per-account 10-file limit reliably across devices.
+ */
+export async function incrementUserConversionCount(userId: string): Promise<void> {
+  const now = new Date().toISOString();
+
+  try {
+    const raw = localStorage.getItem(LOCAL_PROFILE_PREFIX + userId);
+    if (raw) {
+      const parsed = JSON.parse(raw) as UserProfile;
+      parsed.totalConversions = (parsed.totalConversions ?? 0) + 1;
+      parsed.cycleConversions = (parsed.cycleConversions ?? 0) + 1;
+      parsed.updatedAt = now;
+      localStorage.setItem(LOCAL_PROFILE_PREFIX + userId, JSON.stringify(parsed));
+    }
+  } catch (e) {}
+
+  if (!db) return;
+  try {
+    const userRef = doc(db, 'users', userId);
+    await updateDoc(userRef, {
+      totalConversions: increment(1),
+      cycleConversions: increment(1),
+      updatedAt: now,
+    });
+  } catch (error) {
+    console.warn('[Firestore] incrementUserConversionCount warning:', error);
   }
 }
 
@@ -271,16 +334,29 @@ export async function addConversionHistory(
     console.warn(e);
   }
 
+  // Local profile counter update
+  try {
+    const profRaw = localStorage.getItem(LOCAL_PROFILE_PREFIX + userId);
+    if (profRaw) {
+      const parsed = JSON.parse(profRaw) as UserProfile;
+      parsed.totalConversions = (parsed.totalConversions ?? 0) + 1;
+      parsed.cycleConversions = (parsed.cycleConversions ?? 0) + 1;
+      parsed.updatedAt = now;
+      localStorage.setItem(LOCAL_PROFILE_PREFIX + userId, JSON.stringify(parsed));
+    }
+  } catch (e) {}
+
   // Cloud Firestore update
   if (!db) return historyItem;
   try {
     const historyRef = doc(db, 'users', userId, 'history', historyId);
     await setDoc(historyRef, historyItem);
 
-    // Increment user's total conversions counter
+    // Increment user's conversion counters
     const userRef = doc(db, 'users', userId);
     await updateDoc(userRef, {
       totalConversions: increment(1),
+      cycleConversions: increment(1),
       updatedAt: now,
     }).catch(() => {});
   } catch (error) {
@@ -731,10 +807,12 @@ export async function approvePaymentRequest(
   requestId: string,
   targetUserId: string,
   planName: string,
-  adminIdentifier: string = 'admin'
+  adminIdentifier: string = 'admin',
+  planId?: string
 ): Promise<void> {
-  const reqPath = `paymentRequests/${requestId}`;
   const now = new Date().toISOString();
+  const resolvedTier = inferTierFromPlan(planId, planName);
+  const expiresAt = computeExpiryIso(resolvedTier);
 
   // 1. Update LocalStorage immediately
   try {
@@ -748,7 +826,14 @@ export async function approvePaymentRequest(
     }
   } catch (e) {}
 
-  await updateUserProStatus(targetUserId, true, planName || 'Pro Unlimited');
+  await updateUserProStatus(
+    targetUserId,
+    true,
+    planName || (resolvedTier === 'pro_lifetime' ? 'Pro Lifetime Access ($49)' : 'Pro Monthly ($9)'),
+    resolvedTier,
+    expiresAt,
+    true
+  );
 
   // 2. Update Cloud Firestore
   if (!db) return;

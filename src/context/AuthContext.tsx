@@ -18,11 +18,30 @@ import {
   subscribeToUserHistory,
   updateUserProStatus,
   addConversionHistory,
+  incrementUserConversionCount,
   deleteConversionHistoryItem,
 } from '../services/firestoreService';
+import {
+  PlanEntitlements,
+  PlanTier,
+  getMaxBytesForCategory,
+  inferTierFromPlan,
+  resolveEffectivePlan,
+} from '../config/plans';
+import { ConverterCategory } from '../types';
 
 const REGISTRY_KEY = 'omni_registered_accounts';
+const GUEST_CONVERSIONS_KEY = 'omni_guest_conversions_v1';
 const ADMIN_EMAIL = (import.meta.env.VITE_ADMIN_EMAIL || 'abdullahpervaiz194@gmail.com').toLowerCase().trim();
+
+function readGuestConversions(): number {
+  try {
+    const val = parseInt(localStorage.getItem(GUEST_CONVERSIONS_KEY) || '0', 10);
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  } catch {
+    return 0;
+  }
+}
 
 export interface RegisteredAccount {
   email: string;
@@ -73,7 +92,18 @@ interface AuthContextType {
   history: ConversionHistoryItem[];
   isLoading: boolean;
   isPro: boolean;
+  isLifetime: boolean;
   isAdmin: boolean;
+  effectiveTier: PlanTier;
+  planLimits: PlanEntitlements;
+  isProExpired: boolean;
+  proExpiresAt: Date | null;
+  proDaysLeft: number | null;
+  conversionsUsed: number;
+  conversionsLimit: number | null;
+  conversionsRemaining: number | null;
+  canConvert: boolean;
+  getMaxFileSize: (category: ConverterCategory) => number;
   authModalOpen: boolean;
   authModalMode: 'signin' | 'signup' | 'forgot';
   setAuthModalMode: (mode: 'signin' | 'signup' | 'forgot') => void;
@@ -89,7 +119,7 @@ interface AuthContextType {
   signInAsDemoUser: (email: string, displayName: string, isProPlan?: boolean, isAdminRole?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
-  upgradeToPro: (planName?: string) => Promise<void>;
+  upgradeToPro: (planName?: string, tier?: PlanTier) => Promise<void>;
   downgradePro: () => Promise<void>;
   recordConversion: (data: Omit<ConversionHistoryItem, 'id' | 'userId' | 'createdAt'>) => Promise<void>;
   deleteHistoryItem: (historyId: string) => Promise<void>;
@@ -101,6 +131,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [history, setHistory] = useState<ConversionHistoryItem[]>([]);
+  const [guestConversions, setGuestConversions] = useState<number>(() => readGuestConversions());
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Global UI modal toggles
@@ -134,11 +165,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           displayName: parsed.displayName || 'Demo User',
           isPro: parsed.isPro ?? false,
           isAdmin: parsed.isAdmin ?? (parsed.email === ADMIN_EMAIL),
-          proPlan: parsed.proPlan || (parsed.isPro ? 'Pro Monthly' : 'Free Tier'),
-          totalConversions: 12,
-          bytesSaved: 1024 * 1024 * 45,
-          createdAt: new Date(),
-          updatedAt: new Date()
+          proPlan: parsed.proPlan || (parsed.isPro ? 'Pro Lifetime Access' : 'Free Tier'),
+          proTier: parsed.proTier || (parsed.isPro ? inferTierFromPlan(undefined, parsed.proPlan) : 'free'),
+          proExpiresAt: parsed.proExpiresAt ?? null,
+          totalConversions: parsed.totalConversions ?? 0,
+          cycleConversions: parsed.cycleConversions ?? 0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
         });
         setIsLoading(false);
       } catch (e) {
@@ -359,11 +392,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         displayName: displayName,
         isPro: isProPlan,
         isAdmin: computedAdmin,
-        proPlan: isProPlan ? 'Pro Lifetime' : 'Free Tier',
+        proPlan: isProPlan ? 'Pro Lifetime Access' : 'Free Tier',
+        proTier: isProPlan ? 'pro_lifetime' : 'free',
+        proExpiresAt: null,
         totalConversions: 0,
-        bytesSaved: 0,
-        createdAt: new Date(),
-        updatedAt: new Date()
+        cycleConversions: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
       });
     }
     
@@ -394,14 +429,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const upgradeToPro = async (planName: string = 'Pro Unlimited') => {
+  const planState = resolveEffectivePlan(userProfile, isAdmin);
+  const effectiveTier = planState.tier;
+  const planLimits = planState.entitlements;
+  const isPro = effectiveTier !== 'free';
+  const isLifetime = effectiveTier === 'pro_lifetime';
+  const conversionsLimit = planLimits.maxConversions;
+
+  const conversionsUsed = !currentUser
+    ? guestConversions
+    : effectiveTier === 'pro_monthly'
+    ? (userProfile?.cycleConversions ?? 0)
+    : (userProfile?.totalConversions ?? 0);
+
+  const conversionsRemaining =
+    conversionsLimit === null ? null : Math.max(0, conversionsLimit - conversionsUsed);
+  const canConvert = conversionsRemaining === null || conversionsRemaining > 0;
+
+  const getMaxFileSize = (category: ConverterCategory) =>
+    getMaxBytesForCategory(planLimits, category);
+
+  const upgradeToPro = async (
+    planName: string = 'Pro Lifetime Access ($49)',
+    tier?: PlanTier
+  ) => {
     if (!currentUser) {
       setAuthModalOpen(true);
       return;
     }
+    const targetTier = tier || inferTierFromPlan(undefined, planName);
     try {
-      await updateUserProStatus(currentUser.uid, true, planName);
-      setUserProfile((prev) => (prev ? { ...prev, isPro: true, proPlan: planName } : null));
+      await updateUserProStatus(currentUser.uid, true, planName, targetTier, undefined, true);
+      setUserProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              isPro: true,
+              proPlan: planName,
+              proTier: targetTier,
+              cycleConversions: 0,
+            }
+          : null
+      );
     } catch (error) {
       console.error('[Auth] Upgrade to Pro error:', error);
       throw error;
@@ -411,8 +480,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const downgradePro = async () => {
     if (!currentUser) return;
     try {
-      await updateUserProStatus(currentUser.uid, false, 'Free Tier');
-      setUserProfile((prev) => (prev ? { ...prev, isPro: false, proPlan: 'Free Tier' } : null));
+      await updateUserProStatus(currentUser.uid, false, 'Free Tier', 'free', null);
+      setUserProfile((prev) =>
+        prev
+          ? { ...prev, isPro: false, proPlan: 'Free Tier', proTier: 'free', proExpiresAt: null }
+          : null
+      );
     } catch (error) {
       console.error('[Auth] Downgrade error:', error);
       throw error;
@@ -422,11 +495,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const recordConversion = async (
     data: Omit<ConversionHistoryItem, 'id' | 'userId' | 'createdAt'>
   ) => {
-    if (!currentUser) return;
+    // Guest user: enforce localStorage 10-conversion limit
+    if (!currentUser) {
+      setGuestConversions((prev) => {
+        const next = prev + 1;
+        try {
+          localStorage.setItem(GUEST_CONVERSIONS_KEY, String(next));
+        } catch {}
+        return next;
+      });
+      return;
+    }
+
+    // Optimistically update conversion counters in React state right away
+    setUserProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            totalConversions: (prev.totalConversions ?? 0) + 1,
+            cycleConversions: (prev.cycleConversions ?? 0) + 1,
+          }
+        : prev
+    );
+
     try {
-      await addConversionHistory(currentUser.uid, data);
+      if (planLimits.cloudHistorySync) {
+        // Pro Monthly & Pro Lifetime: persist full history item + increment counters in Firestore
+        await addConversionHistory(currentUser.uid, data);
+      } else {
+        // Free Tier: increment per-account counter in Firestore without storing cloud history log
+        await incrementUserConversionCount(currentUser.uid);
+      }
     } catch (error) {
-      console.error('[Auth] Failed to record conversion history:', error);
+      console.error('[Auth] Failed to record conversion:', error);
     }
   };
 
@@ -440,8 +541,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const isPro = !!userProfile?.isPro;
-
   return (
     <AuthContext.Provider
       value={{
@@ -450,7 +549,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         history,
         isLoading,
         isPro,
+        isLifetime,
         isAdmin,
+        effectiveTier,
+        planLimits,
+        isProExpired: planState.isExpired,
+        proExpiresAt: planState.expiresAt,
+        proDaysLeft: planState.daysLeft,
+        conversionsUsed,
+        conversionsLimit,
+        conversionsRemaining,
+        canConvert,
+        getMaxFileSize,
         authModalOpen,
         authModalMode,
         setAuthModalMode,

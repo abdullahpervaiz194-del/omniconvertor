@@ -6,7 +6,8 @@ import { PrivacyBadge } from '../common/PrivacyBadge';
 import { ConverterConfig, ConversionResult, ProcessingProgress } from '../../types';
 import { replaceExtension, formatBytes } from '../../utils/fileUtils';
 import { GifEncoder } from '../../utils/gifEncoder';
-import { Film, CheckCircle2, Sliders, AlertTriangle } from 'lucide-react';
+import { Film, CheckCircle2, Sliders, AlertTriangle, Lock, Crown } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 /**
  * Resolves real video duration even for MediaRecorder WebM files whose initial
@@ -86,6 +87,7 @@ async function seekVideoTo(video: HTMLVideoElement, targetTime: number): Promise
 }
 
 export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ config }) => {
+  const { planLimits, setProModalOpen } = useAuth();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [duration, setDuration] = useState<number>(0);
@@ -184,8 +186,10 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
         effectiveStart + 0.2,
         Math.min(endTime > effectiveStart ? endTime : resolvedDuration, resolvedDuration)
       );
+      const effectiveFps = Math.min(fps, planLimits.maxGifFps);
+      const effectiveGifWidth = Math.min(gifWidth, planLimits.maxGifWidth);
       const clipDuration = Math.max(0.2, effectiveEnd - effectiveStart);
-      const totalFrames = Math.max(2, Math.min(300, Math.round(clipDuration * fps)));
+      const totalFrames = Math.max(2, Math.min(300, Math.round(clipDuration * effectiveFps)));
 
       setProgress({
         status: 'reading',
@@ -196,7 +200,7 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
       const srcWidth = workVideo.videoWidth || 640;
       const srcHeight = workVideo.videoHeight || 360;
       const videoAspect = srcWidth / srcHeight;
-      const width = Math.max(2, Math.min(gifWidth, srcWidth > 0 ? Math.max(gifWidth, 64) : gifWidth));
+      const width = Math.max(2, Math.min(effectiveGifWidth, srcWidth > 0 ? Math.max(effectiveGifWidth, 64) : effectiveGifWidth));
       const height = Math.max(2, Math.round(width / videoAspect / 2) * 2);
 
       const canvas = document.createElement('canvas');
@@ -207,7 +211,7 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
 
       const encoder = new GifEncoder(width, height);
       const frameInterval = clipDuration / totalFrames;
-      const delayMs = Math.round(1000 / fps);
+      const delayMs = Math.round(1000 / effectiveFps);
 
       for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
         const targetSec = effectiveStart + frameIdx * frameInterval;
@@ -412,42 +416,87 @@ export const VideoToGifConverter: React.FC<{ config: ConverterConfig }> = ({ con
           {/* Resolution & FPS */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-800">
             <div className="space-y-2">
-              <label className="text-xs font-medium text-slate-300">GIF Width Resolution</label>
+              <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
+                <span>GIF Width Resolution</span>
+                <span className="text-[10px] font-mono text-slate-400">Max: {planLimits.maxGifWidth}px</span>
+              </label>
               <div className="grid grid-cols-3 gap-2">
-                {[320, 480, 640].map((w) => (
-                  <button
-                    key={w}
-                    type="button"
-                    onClick={() => setGifWidth(w)}
-                    className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                      gifWidth === w
-                        ? 'bg-amber-600 border-amber-500 text-white shadow-md'
-                        : 'bg-slate-800 border-slate-700 text-slate-300'
-                    }`}
-                  >
-                    {w}px
-                  </button>
-                ))}
+                {[320, 480, 640].map((w) => {
+                  const locked = w > planLimits.maxGifWidth;
+                  return (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => {
+                        if (locked) {
+                          setError('640px HD GIF export requires Pro Monthly or Pro Lifetime Access.');
+                          setProModalOpen(true);
+                          return;
+                        }
+                        setError(null);
+                        setGifWidth(w);
+                      }}
+                      className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                        locked
+                          ? 'bg-slate-900/70 border-slate-700/70 text-slate-500 hover:border-amber-500/50 hover:text-amber-300'
+                          : gifWidth === w
+                          ? 'bg-amber-600 border-amber-500 text-white shadow-md'
+                          : 'bg-slate-800 border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      {locked && <Lock className="w-3 h-3 text-amber-400" />}
+                      <span>{w}px</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-medium text-slate-300">Frame Rate (FPS)</label>
-              <div className="grid grid-cols-3 gap-2">
-                {[10, 15, 20].map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setFps(f)}
-                    className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                      fps === f
-                        ? 'bg-amber-600 border-amber-500 text-white shadow-md'
-                        : 'bg-slate-800 border-slate-700 text-slate-300'
-                    }`}
-                  >
-                    {f} FPS
-                  </button>
-                ))}
+              <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
+                <span>Frame Rate (FPS)</span>
+                <span className="text-[10px] font-mono text-slate-400">Max: {planLimits.maxGifFps} FPS</span>
+              </label>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[10, 15, 20, 24].map((f) => {
+                  const locked = f > planLimits.maxGifFps;
+                  return (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => {
+                        if (locked) {
+                          setError(
+                            f === 24
+                              ? '24 FPS smooth GIF export requires Pro Lifetime Access ($49 one-time).'
+                              : '20 FPS GIF export requires Pro Monthly or Pro Lifetime Access.'
+                          );
+                          setProModalOpen(true);
+                          return;
+                        }
+                        setError(null);
+                        setFps(f);
+                      }}
+                      className={`py-2 px-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                        locked
+                          ? 'bg-slate-900/70 border-slate-700/70 text-slate-500 hover:border-amber-500/50 hover:text-amber-300'
+                          : fps === f
+                          ? 'bg-amber-600 border-amber-500 text-white shadow-md'
+                          : 'bg-slate-800 border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <span className="flex items-center gap-0.5">
+                        {locked && (f === 24 ? <Crown className="w-2.5 h-2.5 text-amber-400" /> : <Lock className="w-2.5 h-2.5 text-amber-400" />)}
+                        <span>{f}</span>
+                      </span>
+                      {locked && (
+                        <span className="text-[8px] font-mono text-amber-400 leading-none">
+                          {f === 24 ? 'Lifetime' : 'Pro'}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>

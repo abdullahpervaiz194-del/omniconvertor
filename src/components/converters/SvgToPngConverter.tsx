@@ -5,9 +5,11 @@ import { ResultCard } from '../common/ResultCard';
 import { PrivacyBadge } from '../common/PrivacyBadge';
 import { ConverterConfig, ConversionResult, ProcessingProgress } from '../../types';
 import { replaceExtension, formatBytes, readAsText } from '../../utils/fileUtils';
-import { Sliders, CheckCircle2, FileCode } from 'lucide-react';
+import { Sliders, CheckCircle2, FileCode, Lock, Crown } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 export const SvgToPngConverter: React.FC<{ config: ConverterConfig }> = ({ config }) => {
+  const { planLimits, setProModalOpen } = useAuth();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [targetFormat, setTargetFormat] = useState<'png' | 'jpeg'>('png');
   const [scalePreset, setScalePreset] = useState<'original' | '512' | '1024' | '2048' | '4096'>('1024');
@@ -65,7 +67,8 @@ export const SvgToPngConverter: React.FC<{ config: ConverterConfig }> = ({ confi
       let targetHeight = img.naturalHeight || 800;
 
       if (scalePreset !== 'original') {
-        const dim = parseInt(scalePreset);
+        const requestedDim = parseInt(scalePreset, 10);
+        const dim = Math.min(requestedDim, planLimits.maxSvgResolution);
         const aspect = (img.naturalWidth || 800) / (img.naturalHeight || 800);
         if (aspect >= 1) {
           targetWidth = dim;
@@ -136,7 +139,14 @@ export const SvgToPngConverter: React.FC<{ config: ConverterConfig }> = ({ confi
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       {result ? (
-        <ResultCard result={result} onReset={handleReset} />
+        <ResultCard
+          result={result}
+          onReset={handleReset}
+          toolId={config.id}
+          fromFormat={config.fromFormat}
+          toFormat={targetFormat.toUpperCase()}
+          category={config.category}
+        />
       ) : progress.status !== 'idle' && progress.status !== 'error' ? (
         <ProcessingState progress={progress} />
       ) : !selectedFile ? (
@@ -208,22 +218,54 @@ export const SvgToPngConverter: React.FC<{ config: ConverterConfig }> = ({ confi
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-medium text-slate-300">Target Resolution</label>
+                <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
+                  <span>Target Resolution</span>
+                  <span className="text-[10px] font-mono text-slate-400">
+                    Max: {planLimits.maxSvgResolution}px
+                  </span>
+                </label>
                 <div className="grid grid-cols-4 gap-1.5">
-                  {(['512', '1024', '2048', '4096'] as const).map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setScalePreset(preset)}
-                      className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-all ${
-                        scalePreset === preset
-                          ? 'bg-blue-600 border-blue-500 text-white'
-                          : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-750'
-                      }`}
-                    >
-                      {preset}px
-                    </button>
-                  ))}
+                  {(['512', '1024', '2048', '4096'] as const).map((preset) => {
+                    const dimVal = parseInt(preset, 10);
+                    const locked = dimVal > planLimits.maxSvgResolution;
+                    const tierTag = preset === '4096' ? '4K • Lifetime' : '2K • Pro';
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          if (locked) {
+                            setError(
+                              preset === '4096'
+                                ? '4K (4096px) export requires Pro Lifetime Access ($49 one-time).'
+                                : '2K (2048px) export requires Pro Monthly or Pro Lifetime.'
+                            );
+                            setProModalOpen(true);
+                            return;
+                          }
+                          setError(null);
+                          setScalePreset(preset);
+                        }}
+                        className={`py-2 px-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                          locked
+                            ? 'bg-slate-900/70 border-slate-700/70 text-slate-500 hover:border-amber-500/50 hover:text-amber-300'
+                            : scalePreset === preset
+                            ? 'bg-blue-600 border-blue-500 text-white'
+                            : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-750'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1">
+                          {locked && (preset === '4096' ? <Crown className="w-3 h-3 text-amber-400" /> : <Lock className="w-3 h-3 text-amber-400" />)}
+                          <span>{preset}px</span>
+                        </span>
+                        {locked && (
+                          <span className="text-[9px] font-mono text-amber-400 leading-none">
+                            {tierTag}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>

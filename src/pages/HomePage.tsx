@@ -594,7 +594,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                <span><strong>Zero Quotas:</strong> Unlimited conversions with instant client response times.</span>
+                <span><strong>Transparent Tiers:</strong> Free Tier includes 10 conversions; Pro Monthly (50/mo) and Pro Lifetime (unlimited + 4K) unlock full capacity.</span>
               </li>
             </ul>
           </div>

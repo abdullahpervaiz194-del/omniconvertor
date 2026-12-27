@@ -7,6 +7,7 @@ import { ConverterConfig, ConversionResult, ProcessingProgress } from '../../typ
 import { formatBytes } from '../../utils/fileUtils';
 import { convertImagesToPdf } from '../../services/pdfService';
 import { Images, ArrowUp, ArrowDown, Trash2, Plus, CheckCircle2, Sliders } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 interface ImageItem {
   id: string;
@@ -15,6 +16,7 @@ interface ImageItem {
 }
 
 export const ImageToPdfConverter: React.FC<{ config: ConverterConfig }> = ({ config }) => {
+  const { planLimits, setProModalOpen } = useAuth();
   const [images, setImages] = useState<ImageItem[]>([]);
   const [pageSize, setPageSize] = useState<'a4' | 'letter' | 'fit'>('a4');
   const [margin, setMargin] = useState<number>(20);
@@ -27,13 +29,27 @@ export const ImageToPdfConverter: React.FC<{ config: ConverterConfig }> = ({ con
   const [error, setError] = useState<string | null>(null);
 
   const handleFilesSelected = (files: File[]) => {
-    const newItems: ImageItem[] = files.map((file) => ({
+    const maxBatch = planLimits.maxBatchImages;
+    let accepted = files;
+    if (maxBatch !== null && images.length + files.length > maxBatch) {
+      const allowedRemaining = Math.max(0, maxBatch - images.length);
+      accepted = files.slice(0, allowedRemaining);
+      setError(
+        `${planLimits.name} allows up to ${maxBatch} images per PDF. Upgrade to Pro Monthly (25 images) or Pro Lifetime (unlimited images).`
+      );
+      if (allowedRemaining === 0) {
+        setProModalOpen(true);
+        return;
+      }
+    } else {
+      setError(null);
+    }
+    const newItems: ImageItem[] = accepted.map((file) => ({
       id: Math.random().toString(36).substring(2, 9),
       file,
       previewUrl: URL.createObjectURL(file)
     }));
     setImages((prev) => [...prev, ...newItems]);
-    setError(null);
     setResult(null);
   };
 
@@ -109,7 +125,14 @@ export const ImageToPdfConverter: React.FC<{ config: ConverterConfig }> = ({ con
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       {result ? (
-        <ResultCard result={result} onReset={handleReset} />
+        <ResultCard
+          result={result}
+          onReset={handleReset}
+          toolId={config.id}
+          fromFormat={config.fromFormat}
+          toFormat={config.toFormat}
+          category={config.category}
+        />
       ) : progress.status !== 'idle' && progress.status !== 'error' ? (
         <ProcessingState progress={progress} />
       ) : images.length === 0 ? (
@@ -135,7 +158,7 @@ export const ImageToPdfConverter: React.FC<{ config: ConverterConfig }> = ({ con
               </div>
               <div>
                 <h4 className="font-semibold text-white text-sm sm:text-base">
-                  {images.length} Image{images.length > 1 ? 's' : ''} Selected
+                  {images.length}{planLimits.maxBatchImages !== null ? ` / ${planLimits.maxBatchImages}` : ''} Image{images.length > 1 ? 's' : ''} Selected
                 </h4>
                 <p className="text-xs text-slate-400">
                   Total {formatBytes(images.reduce((acc, i) => acc + i.file.size, 0))} • Reorder pages below

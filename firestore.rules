@@ -28,14 +28,16 @@ service cloud.firestore {
         isOwner(userId) &&
         request.resource.data.uid == userId &&
         request.resource.data.isPro == false &&
+        (!('proTier' in request.resource.data) || request.resource.data.proTier == 'free') &&
+        (!('proExpiresAt' in request.resource.data) || request.resource.data.proExpiresAt == null) &&
         (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false)
       );
 
-      // Users can update their own profile fields (displayName, photoURL, totalConversions, etc.)
-      // but CANNOT modify privileged fields (isPro, proPlan, isAdmin)
+      // Users can update their own profile fields (displayName, photoURL, totalConversions, cycleConversions)
+      // but CANNOT modify privileged fields (isPro, proPlan, proTier, proExpiresAt, isAdmin)
       allow update: if isAdmin() || (
         isOwner(userId) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isPro', 'proPlan', 'isAdmin'])
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isPro', 'proPlan', 'proTier', 'proExpiresAt', 'isAdmin'])
       );
 
       allow delete: if isAdmin();

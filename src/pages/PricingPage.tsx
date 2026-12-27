@@ -28,73 +28,24 @@ import {
   subscribeToUserPaymentRequests 
 } from '../services/firestoreService';
 import { PaymentRequest } from '../types/firestore';
+import { DISPLAY_PLANS, PAID_PLANS, formatShortDate } from '../config/plans';
 import confetti from 'canvas-confetti';
 
 interface PricingPageProps {
   navigate: (route: string) => void;
 }
 
-interface PlanOption {
-  id: string;
-  name: string;
-  price: number;
-  period: string;
-  badge?: string;
-  featured?: boolean;
-  features: string[];
-}
-
-const PLANS: PlanOption[] = [
-  {
-    id: 'pro_monthly',
-    name: 'Pro Monthly',
-    price: 9,
-    period: '/month',
-    features: [
-      'Uncapped SIMD multi-core WASM speed',
-      'Persistent encrypted Firestore history',
-      'All 15 Image, Doc & Media converters',
-      'Batch conversion with ZIP export',
-      'High-bitrate GIF & 1080p MP4 export'
-    ]
-  },
-  {
-    id: 'pro_lifetime',
-    name: 'Pro Lifetime Access',
-    price: 49,
-    period: 'one-time',
-    badge: 'MOST POPULAR',
-    featured: true,
-    features: [
-      'Lifetime unlimited Pro membership',
-      'Zero monthly or annual renewals',
-      'Turbo hardware acceleration',
-      'Priority access to all future converters',
-      'Priority manual & automated verification',
-      'Zero server upload file privacy guarantee'
-    ]
-  },
-  {
-    id: 'pro_annual',
-    name: 'Pro Annual Team',
-    price: 79,
-    period: '/year',
-    badge: 'SAVE 30%',
-    features: [
-      'Full Pro suite for power users',
-      'Unlimited 4K SVG vectorization tracings',
-      'Multi-page PDF OCR & Word extractions',
-      'Dedicated premium support channel',
-      'Commercial usage license'
-    ]
-  }
-];
-
 export const PricingPage: React.FC<PricingPageProps> = ({ navigate }) => {
   const { 
     currentUser, 
     userProfile, 
     isPro, 
+    effectiveTier,
+    isProExpired,
+    proExpiresAt,
+    proDaysLeft,
+    conversionsUsed,
+    conversionsLimit,
     isAdmin, 
     setAuthModalOpen 
   } = useAuth();
@@ -121,7 +72,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ navigate }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadSectionRef = useRef<HTMLDivElement>(null);
 
-  const selectedPlan = PLANS.find(p => p.id === selectedPlanId) || PLANS[1];
+  const selectedPlan = PAID_PLANS.find(p => p.id === selectedPlanId) || PAID_PLANS[1];
 
   // Subscribe to user's payment requests in Firestore
   useEffect(() => {
@@ -314,22 +265,42 @@ export const PricingPage: React.FC<PricingPageProps> = ({ navigate }) => {
         </p>
 
         {isPro && (
-          <div className="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-xs flex items-center justify-center gap-3 font-mono">
+          <div className="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-xs flex flex-wrap items-center justify-center gap-2 font-mono">
             <Crown className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>You currently have active Pro membership ({userProfile?.proPlan || 'Pro Unlimited'}). All modules unlocked!</span>
+            <span>
+              Active plan: <strong>{userProfile?.proPlan || (effectiveTier === 'pro_lifetime' ? 'Pro Lifetime Access' : 'Pro Monthly')}</strong>
+              {effectiveTier === 'pro_monthly' && proExpiresAt
+                ? ` • ${proDaysLeft}d left (expires ${formatShortDate(proExpiresAt)}) • ${conversionsUsed}/${conversionsLimit} files used`
+                : ' • Unlimited conversions & 4K unlocked'}
+            </span>
+          </div>
+        )}
+
+        {isProExpired && (
+          <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs flex items-center justify-center gap-2 font-mono">
+            <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>
+              Your Pro Monthly plan expired on {formatShortDate(proExpiresAt)}. Renew Pro Monthly ($9/mo) or switch to Pro Lifetime ($49 once) below.
+            </span>
           </div>
         )}
       </section>
 
-      {/* Pricing Plans Bento Grid */}
+      {/* Pricing Plans Bento Grid (Free Tier, Pro Monthly, Pro Lifetime Access) */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {PLANS.map((plan) => {
-          const isSelected = selectedPlanId === plan.id;
+        {DISPLAY_PLANS.map((plan) => {
+          const isFreeCard = plan.tier === 'free';
+          const isCurrentPlan = effectiveTier === plan.tier;
+          const isSelected = !isFreeCard && selectedPlanId === plan.id;
           return (
             <div
               key={plan.id}
-              onClick={() => setSelectedPlanId(plan.id)}
-              className={`p-6 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between relative group ${
+              onClick={() => {
+                if (!isFreeCard) setSelectedPlanId(plan.id);
+              }}
+              className={`p-6 rounded-2xl border transition-all flex flex-col justify-between relative group ${
+                isFreeCard ? '' : 'cursor-pointer'
+              } ${
                 plan.featured
                   ? 'bg-gradient-to-b from-[#1c1936] to-[#121124] border-indigo-500/60 shadow-xl shadow-indigo-500/10 ring-1 ring-indigo-500/40'
                   : 'bg-[#18181b] border-[#27272a] hover:border-[#3f3f46]'
@@ -343,15 +314,27 @@ export const PricingPage: React.FC<PricingPageProps> = ({ navigate }) => {
 
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-bold text-white group-hover:text-indigo-400 transition-colors">
-                    {plan.name}
-                  </h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-lg font-bold text-white group-hover:text-indigo-400 transition-colors">
+                      {plan.name}
+                    </h3>
+                    {isCurrentPlan && (
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                        ACTIVE
+                      </span>
+                    )}
+                  </div>
                   <div className="mt-3 flex items-baseline gap-1 font-mono">
                     <span className="text-3xl sm:text-4xl font-extrabold text-white">
                       ${plan.price}
                     </span>
                     <span className="text-xs text-[#71717a]">{plan.period}</span>
                   </div>
+                  <p className="text-[11px] font-mono text-indigo-300 mt-1.5">
+                    {plan.maxConversions === null
+                      ? 'Unlimited conversions • 4K + Max sizes'
+                      : `${plan.maxConversions} conversions${plan.durationDays ? ` / ${plan.durationDays} days` : ' per account'}`}
+                  </p>
                 </div>
 
                 <div className="w-full h-px bg-[#27272a]"></div>
@@ -367,21 +350,31 @@ export const PricingPage: React.FC<PricingPageProps> = ({ navigate }) => {
               </div>
 
               <div className="pt-6">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    scrollToUpload(plan.id);
-                  }}
-                  className={`w-full py-2.5 rounded-lg text-xs font-bold font-mono transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                    plan.featured || isSelected
-                      ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30'
-                      : 'bg-[#27272a] hover:bg-[#3f3f46] text-white border border-[#3f3f46]'
-                  }`}
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Select & Upload Proof</span>
-                </button>
+                {isFreeCard ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/')}
+                    className="w-full py-2.5 rounded-lg text-xs font-bold font-mono transition-all flex items-center justify-center gap-2 cursor-pointer bg-[#09090b] hover:bg-[#27272a] text-[#a1a1aa] hover:text-white border border-[#27272a]"
+                  >
+                    <span>{isCurrentPlan ? `Current Plan (${conversionsUsed}/10 Used)` : 'Included with Every Account'}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      scrollToUpload(plan.id);
+                    }}
+                    className={`w-full py-2.5 rounded-lg text-xs font-bold font-mono transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                      plan.featured || isSelected
+                        ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30'
+                        : 'bg-[#27272a] hover:bg-[#3f3f46] text-white border border-[#3f3f46]'
+                    }`}
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{isCurrentPlan && plan.tier === 'pro_monthly' ? 'Renew Monthly Plan' : 'Select & Upload Proof'}</span>
+                  </button>
+                )}
               </div>
             </div>
           );

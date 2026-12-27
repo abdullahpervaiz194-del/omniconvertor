@@ -5,8 +5,11 @@ export interface UserProfile {
   photoURL?: string;
   isPro: boolean;
   proPlan?: string;
+  proTier?: 'free' | 'pro_monthly' | 'pro_lifetime';
+  proExpiresAt?: string | null;
   isAdmin?: boolean;
   totalConversions?: number;
+  cycleConversions?: number;
   createdAt: string;
   updatedAt: string;
 }

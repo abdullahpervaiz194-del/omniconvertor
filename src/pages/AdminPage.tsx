@@ -115,7 +115,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
         req.id,
         req.userId,
         req.planName,
-        currentUser?.email || currentUser?.uid || 'Admin-Reviewer'
+        currentUser?.email || currentUser?.uid || 'Admin-Reviewer',
+        req.planId
       );
 
       confetti({
