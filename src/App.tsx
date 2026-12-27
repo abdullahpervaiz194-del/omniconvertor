@@ -1,17 +1,26 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { Loader2 } from 'lucide-react';
 import { Header } from './components/common/Header';
 import { Footer } from './components/common/Footer';
 import { HomePage } from './pages/HomePage';
-import { PrivacyPage } from './pages/PrivacyPage';
-import { PricingPage } from './pages/PricingPage';
-import { AdminPage } from './pages/AdminPage';
-import { ConverterPage } from './pages/ConverterPage';
 import { CONVERTERS } from './config/converters';
 import { AuthProvider } from './context/AuthContext';
 import { AuthModal } from './components/auth/AuthModal';
 import { ProModal } from './components/auth/ProModal';
 import { HistoryDrawer } from './components/auth/HistoryDrawer';
 import { applyRouteSeo } from './utils/seo';
+
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then(m => ({ default: m.PrivacyPage })));
+const PricingPage = lazy(() => import('./pages/PricingPage').then(m => ({ default: m.PricingPage })));
+const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })));
+const ConverterPage = lazy(() => import('./pages/ConverterPage').then(m => ({ default: m.ConverterPage })));
+
+const RouteFallback = () => (
+  <div className="max-w-4xl mx-auto py-20 flex flex-col items-center justify-center gap-3 text-[#a1a1aa]">
+    <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
+    <span className="text-xs font-mono uppercase tracking-wider">Loading module...</span>
+  </div>
+);
 
 function AppContent() {
   const [currentRoute, setCurrentRoute] = useState<string>(() => {
@@ -110,21 +119,23 @@ function AppContent() {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
-        {currentRoute === '/privacy' ? (
-          <PrivacyPage navigate={navigate} />
-        ) : currentRoute === '/pricing' ? (
-          <PricingPage navigate={navigate} />
-        ) : currentRoute === '/admin' ? (
-          <AdminPage navigate={navigate} />
-        ) : activeConverter ? (
-          <ConverterPage config={activeConverter} navigate={navigate} />
-        ) : (
-          <HomePage 
-            navigate={navigate} 
-            activeCategory={selectedCategory}
-            onCategoryChange={handleCategoryChange}
-          />
-        )}
+        <Suspense fallback={<RouteFallback />}>
+          {currentRoute === '/privacy' ? (
+            <PrivacyPage navigate={navigate} />
+          ) : currentRoute === '/pricing' ? (
+            <PricingPage navigate={navigate} />
+          ) : currentRoute === '/admin' ? (
+            <AdminPage navigate={navigate} />
+          ) : activeConverter ? (
+            <ConverterPage config={activeConverter} navigate={navigate} />
+          ) : (
+            <HomePage 
+              navigate={navigate} 
+              activeCategory={selectedCategory}
+              onCategoryChange={handleCategoryChange}
+            />
+          )}
+        </Suspense>
       </main>
 
       {/* Universal Footer */}

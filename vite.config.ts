@@ -198,6 +198,9 @@ export default defineConfig(() => {
       tailwindcss(),
       staticRouteSeoPlugin(),
     ],
+    build: {
+      target: 'es2022',
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

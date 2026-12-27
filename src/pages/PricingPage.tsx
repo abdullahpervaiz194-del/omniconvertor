@@ -53,7 +53,7 @@ const PLANS: PlanOption[] = [
     features: [
       'Uncapped SIMD multi-core WASM speed',
       'Persistent encrypted Firestore history',
-      'All 12 Image, Doc & Media converters',
+      'All 15 Image, Doc & Media converters',
       'Batch conversion with ZIP export',
       'High-bitrate GIF & 1080p MP4 export'
     ]

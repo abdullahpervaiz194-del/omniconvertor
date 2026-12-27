@@ -1,25 +1,32 @@
-import React from 'react';
-import { ArrowLeft, Sparkles, CheckCircle, Lightbulb, HelpCircle, ShieldCheck } from 'lucide-react';
+import React, { lazy, Suspense } from 'react';
+import { ArrowLeft, CheckCircle, Lightbulb, HelpCircle, ShieldCheck, Loader2 } from 'lucide-react';
 import { ConverterConfig } from '../types';
 import { CONVERTERS } from '../config/converters';
 import { getConverterFaqs } from '../utils/seo';
 
-// Converter components
-import { HeicToJpgConverter } from '../components/converters/HeicToJpgConverter';
-import { WebpToPngConverter } from '../components/converters/WebpToPngConverter';
-import { PngToSvgConverter } from '../components/converters/PngToSvgConverter';
-import { SvgToPngConverter } from '../components/converters/SvgToPngConverter';
-import { JpgToPngConverter } from '../components/converters/JpgToPngConverter';
-import { WatermarkIdPhotosConverter } from '../components/converters/WatermarkIdPhotosConverter';
-import { PdfToWordConverter } from '../components/converters/PdfToWordConverter';
-import { WordToPdfConverter } from '../components/converters/WordToPdfConverter';
-import { ExcelToPdfConverter } from '../components/converters/ExcelToPdfConverter';
-import { ImageToPdfConverter } from '../components/converters/ImageToPdfConverter';
-import { SignPdfConverter } from '../components/converters/SignPdfConverter';
-import { AudioToMp4Converter } from '../components/converters/AudioToMp4Converter';
-import { VideoToMp3Converter } from '../components/converters/VideoToMp3Converter';
-import { MovToMp4Converter } from '../components/converters/MovToMp4Converter';
-import { VideoToGifConverter } from '../components/converters/VideoToGifConverter';
+// Lazy-loaded converter modules (each downloads only its own engine & libraries on demand)
+const HeicToJpgConverter = lazy(() => import('../components/converters/HeicToJpgConverter').then(m => ({ default: m.HeicToJpgConverter })));
+const WebpToPngConverter = lazy(() => import('../components/converters/WebpToPngConverter').then(m => ({ default: m.WebpToPngConverter })));
+const PngToSvgConverter = lazy(() => import('../components/converters/PngToSvgConverter').then(m => ({ default: m.PngToSvgConverter })));
+const SvgToPngConverter = lazy(() => import('../components/converters/SvgToPngConverter').then(m => ({ default: m.SvgToPngConverter })));
+const JpgToPngConverter = lazy(() => import('../components/converters/JpgToPngConverter').then(m => ({ default: m.JpgToPngConverter })));
+const WatermarkIdPhotosConverter = lazy(() => import('../components/converters/WatermarkIdPhotosConverter').then(m => ({ default: m.WatermarkIdPhotosConverter })));
+const PdfToWordConverter = lazy(() => import('../components/converters/PdfToWordConverter').then(m => ({ default: m.PdfToWordConverter })));
+const WordToPdfConverter = lazy(() => import('../components/converters/WordToPdfConverter').then(m => ({ default: m.WordToPdfConverter })));
+const ExcelToPdfConverter = lazy(() => import('../components/converters/ExcelToPdfConverter').then(m => ({ default: m.ExcelToPdfConverter })));
+const ImageToPdfConverter = lazy(() => import('../components/converters/ImageToPdfConverter').then(m => ({ default: m.ImageToPdfConverter })));
+const SignPdfConverter = lazy(() => import('../components/converters/SignPdfConverter').then(m => ({ default: m.SignPdfConverter })));
+const AudioToMp4Converter = lazy(() => import('../components/converters/AudioToMp4Converter').then(m => ({ default: m.AudioToMp4Converter })));
+const VideoToMp3Converter = lazy(() => import('../components/converters/VideoToMp3Converter').then(m => ({ default: m.VideoToMp3Converter })));
+const MovToMp4Converter = lazy(() => import('../components/converters/MovToMp4Converter').then(m => ({ default: m.MovToMp4Converter })));
+const VideoToGifConverter = lazy(() => import('../components/converters/VideoToGifConverter').then(m => ({ default: m.VideoToGifConverter })));
+
+const ConverterFallback = () => (
+  <div className="max-w-4xl mx-auto p-12 rounded-xl bg-[#18181b] border border-[#27272a] flex flex-col items-center justify-center gap-3 text-[#a1a1aa]">
+    <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
+    <span className="text-xs font-mono uppercase tracking-wider">Initializing local engine...</span>
+  </div>
+);
 
 interface ConverterPageProps {
   config: ConverterConfig;
@@ -112,7 +119,9 @@ export const ConverterPage: React.FC<ConverterPageProps> = ({ config, navigate }
 
       {/* Main Converter Interactive Shell */}
       <div>
-        {renderConverterComponent()}
+        <Suspense fallback={<ConverterFallback />}>
+          {renderConverterComponent()}
+        </Suspense>
       </div>
 
       {/* How it works & Tips Bento Grid */}

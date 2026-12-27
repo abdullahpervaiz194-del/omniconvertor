@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { UploadCloud, FileUp, AlertCircle, Sparkles, Loader2 } from 'lucide-react';
 import { formatBytes, validateFile } from '../../utils/fileUtils';
-import { getSampleFileForTool } from '../../utils/sampleFiles';
 
 interface UploadZoneProps {
   acceptedExtensions: string[];
@@ -66,6 +65,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
     setIsLoadingSample(true);
     setErrorMessage(null);
     try {
+      const { getSampleFileForTool } = await import('../../utils/sampleFiles');
       const sampleFile = await getSampleFileForTool(toolId);
       onFilesSelected([sampleFile]);
     } catch (err: any) {
