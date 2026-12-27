@@ -148,7 +148,7 @@ function AppContent() {
       <HistoryDrawer navigate={navigate} />
       
       {/* Vercel Speed Insights */}
-      <SpeedInsights />
+      <SpeedInsights route={currentRoute} />
     </div>
   );
 }
